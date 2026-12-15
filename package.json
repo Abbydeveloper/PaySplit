@@ -1,0 +1,21 @@
+{
+  "name": "paysplit",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@12.29.0",
+  "engines": {
+    "node": ">=20.0.0",
+    "pnpm": ">=10.0.0"
+  },
+  "scripts": {
+    "dev": "pnpm --parallel --filter \"./apps/*\" dev",
+    "dev:api": "pnpm --filter @paysplit/api dev",
+    "dev:web": "pnpm --filter @paysplit/web dev",
+    "build": "pnpm --filter @paysplit/shared build && pnpm --filter \"./apps/*\" build",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "db:generate": "pnpm --filter @paysplit/api db:generate",
+    "db:migrate": "pnpm --filter @paysplit/api db:migrate",
+    "db:seed": "pnpm --filter @paysplit/api db:seed"
+  }
+}
