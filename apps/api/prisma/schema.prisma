@@ -1,0 +1,530 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================================
+// Enums
+// ============================================================================
+
+enum UserRole {
+  CUSTOMER
+  ADMIN
+}
+
+enum KycStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  PENDING_REVIEW
+  ACTION_REQUIRED
+  APPROVED
+  REJECTED
+  REVERIFICATION_REQUIRED
+}
+
+enum LivenessStatus {
+  NOT_STARTED
+  PENDING
+  PASSED
+  FAILED
+}
+
+enum SalaryAccountStatus {
+  PENDING
+  ACTIVE
+  FAILED
+}
+
+enum WalletCategory {
+  SAVINGS
+  EMERGENCY
+  RENT
+  BILLS
+  EDUCATION
+  TRAVEL
+  INVESTMENT
+  OTHER
+}
+
+enum BeneficiaryCategory {
+  FAMILY
+  PERSONAL
+  RENT
+  UTILITIES
+  EDUCATION
+  BILLS
+  OTHER
+}
+
+enum DestinationType {
+  WALLET
+  BENEFICIARY
+}
+
+enum AllocationMethod {
+  FIXED
+  PERCENTAGE
+}
+
+enum SplitRuleStatus {
+  DRAFT
+  ACTIVE
+  PAUSED
+}
+
+enum SalaryDepositStatus {
+  PENDING
+  CONFIRMED
+  FAILED
+}
+
+enum SplitTriggerType {
+  AUTOMATIC
+  MANUAL
+}
+
+enum SplitExecutionStatus {
+  PENDING
+  SUCCESSFUL
+  PARTIALLY_COMPLETED
+  FAILED
+}
+
+enum AllocationItemStatus {
+  PENDING
+  SUCCESS
+  FAILED
+  RETRYING
+  SKIPPED_INSUFFICIENT_FUNDS
+}
+
+enum LedgerAccountType {
+  ASSET
+  LIABILITY
+  EQUITY
+  REVENUE
+  EXPENSE
+}
+
+enum LedgerEntryDirection {
+  DEBIT
+  CREDIT
+}
+
+enum TransactionType {
+  SALARY_IN
+  WALLET_ALLOCATION
+  BENEFICIARY_TRANSFER
+  WALLET_TO_SALARY
+  FEE
+  REVERSAL
+  REFUND
+}
+
+enum TransactionStatus {
+  PENDING
+  SUCCESS
+  FAILED
+  RETRYING
+  REVERSED
+}
+
+// ============================================================================
+// Users, Auth & KYC
+// ============================================================================
+
+model User {
+  id                String    @id @default(cuid())
+  role              UserRole  @default(CUSTOMER)
+  firstName         String
+  lastName          String
+  email             String    @unique
+  passwordHash      String
+  emailVerifiedAt   DateTime?
+  countryCode       String?   // ISO-3166-1 alpha-2, e.g. "NG"
+  phoneNumber       String?
+  expectedSalaryDay Int?      // 1..31
+  kycStatus         KycStatus @default(NOT_STARTED)
+  notificationPrefs Json      @default("{}")
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  deletedAt         DateTime?
+
+  emailVerificationTokens EmailVerificationToken[]
+  passwordResetTokens     PasswordResetToken[]
+  refreshSessions         RefreshSession[]
+  kycRecords              KycRecord[]
+  salaryAccount           SalaryAccount?
+  wallets                 Wallet[]
+  beneficiaries           Beneficiary[]
+  splitRules              SplitRule[]
+  salaryDeposits          SalaryDeposit[]
+  splitExecutions         SplitExecution[]
+  ledgerAccounts          LedgerAccount[]
+  ledgerTransactions      LedgerTransaction[]
+  notifications           Notification[]
+  auditLogs               AuditLog[]               @relation("ActorAuditLogs")
+
+  @@index([role])
+  @@index([kycStatus])
+}
+
+model EmailVerificationToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model RefreshSession {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  userAgent String?
+  ipAddress String?
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model KycRecord {
+  id                String         @id @default(cuid())
+  userId            String
+  provider          String         // e.g. "dojah"
+  providerReference String?        @unique
+  countryCode       String
+  idType            String         // e.g. "BVN", "NIN", "PASSPORT"
+  idNumberEncrypted String
+  idNumberMasked    String
+  livenessStatus    LivenessStatus @default(NOT_STARTED)
+  status            KycStatus      @default(IN_PROGRESS)
+  rejectionReason   String?
+  metadata          Json?
+  submittedAt       DateTime       @default(now())
+  reviewedAt        DateTime?
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([status])
+}
+
+// ============================================================================
+// Dedicated Salary Account, Wallets & Beneficiaries
+// ============================================================================
+
+model SalaryAccount {
+  id                String              @id @default(cuid())
+  userId            String              @unique
+  provider          String              // e.g. "monnify"
+  providerReference String              @unique
+  accountName       String
+  accountNumber     String              @unique
+  bankName          String
+  bankCode          String
+  currency          String              @default("NGN")
+  status            SalaryAccountStatus @default(PENDING)
+  ledgerAccountId   String              @unique
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+
+  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ledgerAccount  LedgerAccount   @relation(fields: [ledgerAccountId], references: [id])
+  salaryDeposits SalaryDeposit[]
+}
+
+model Wallet {
+  id                String         @id @default(cuid())
+  userId            String
+  name              String
+  category          WalletCategory
+  description       String?
+  currency          String         @default("NGN")
+  targetAmountMinor BigInt?        // Informational savings target in minor units (kobo)
+  ledgerAccountId   String         @unique
+  isArchived        Boolean        @default(false)
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ledgerAccount LedgerAccount @relation(fields: [ledgerAccountId], references: [id])
+  splitRule     SplitRule?
+
+  @@index([userId])
+}
+
+model Beneficiary {
+  id                  String              @id @default(cuid())
+  userId              String
+  name                String
+  category            BeneficiaryCategory
+  bankName            String
+  bankCode            String
+  accountNumber       String
+  accountNumberMasked String
+  accountName         String
+  narration           String?
+  isArchived          Boolean             @default(false)
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
+
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  splitRule SplitRule?
+
+  @@index([userId])
+}
+
+// ============================================================================
+// Split Rules & Executions
+// ============================================================================
+
+model SplitRule {
+  id               String           @id @default(cuid())
+  userId           String
+  name             String
+  destinationType  DestinationType
+  walletId         String?          @unique // Enforces max 1 rule per Wallet
+  beneficiaryId    String?          @unique // Enforces max 1 rule per Beneficiary
+  allocationMethod AllocationMethod
+  /// For FIXED: minor units (kobo). For PERCENTAGE: basis points (e.g. 1000 = 10.00%).
+  allocationValue  BigInt
+  priority         Int              // 1 (highest) .. 10 (lowest)
+  status           SplitRuleStatus  @default(DRAFT)
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  wallet      Wallet?      @relation(fields: [walletId], references: [id])
+  beneficiary Beneficiary? @relation(fields: [beneficiaryId], references: [id])
+
+  @@index([userId, status])
+  @@index([userId, priority, createdAt])
+}
+
+model SalaryDeposit {
+  id                 String              @id @default(cuid())
+  userId             String
+  salaryAccountId    String
+  provider           String
+  providerReference  String              @unique
+  amountMinor        BigInt
+  currency           String              @default("NGN")
+  status             SalaryDepositStatus @default(PENDING)
+  payCycleKey        String              // e.g. "2026-12"
+  isAdminTest        Boolean             @default(false)
+  initiatedByAdminId String?
+  rawPayload         Json?
+  confirmedAt        DateTime?
+  createdAt          DateTime            @default(now())
+
+  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  salaryAccount   SalaryAccount    @relation(fields: [salaryAccountId], references: [id])
+  splitExecutions SplitExecution[]
+
+  @@index([userId, payCycleKey])
+  @@index([status])
+}
+
+model SplitExecution {
+  id                                 String               @id @default(cuid())
+  userId                             String
+  salaryDepositId                    String?
+  reference                          String               @unique
+  triggerType                        SplitTriggerType
+  payCycleKey                        String?
+  idempotencyKey                     String               @unique
+  salaryAmountMinor                  BigInt
+  totalAllocatedWalletsMinor         BigInt               @default(0)
+  totalTransferredBeneficiariesMinor BigInt               @default(0)
+  remainingSalaryMinor               BigInt               @default(0)
+  status                             SplitExecutionStatus @default(PENDING)
+  initiatedByAdminId                 String?
+  createdAt                          DateTime             @default(now())
+  completedAt                        DateTime?
+
+  user          User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  salaryDeposit SalaryDeposit?       @relation(fields: [salaryDepositId], references: [id])
+  items         SplitExecutionItem[]
+
+  @@index([userId, createdAt])
+  @@index([salaryDepositId])
+}
+
+model SplitExecutionItem {
+  id                       String               @id @default(cuid())
+  splitExecutionId         String
+  splitRuleId              String?
+  ruleNameSnapshot         String
+  destinationType          DestinationType
+  walletId                 String?
+  beneficiaryId            String?
+  destinationLabelSnapshot String
+  allocationMethodSnapshot AllocationMethod
+  allocationValueSnapshot  BigInt
+  prioritySnapshot         Int
+  requestedAmountMinor     BigInt
+  allocatedAmountMinor     BigInt               @default(0)
+  availableBeforeMinor     BigInt
+  status                   AllocationItemStatus @default(PENDING)
+  skipOrFailureReason      String?
+  idempotencyKey           String               @unique
+  providerTransferRef      String?              @unique
+  retryCount               Int                  @default(0)
+  transactionId            String?
+  createdAt                DateTime             @default(now())
+  updatedAt                DateTime             @updatedAt
+
+  splitExecution SplitExecution @relation(fields: [splitExecutionId], references: [id], onDelete: Cascade)
+
+  @@index([splitExecutionId])
+  @@index([status])
+}
+
+// ============================================================================
+// Double-Entry Ledger (Balances derived from immutable LedgerEntry rows)
+// ============================================================================
+
+model LedgerAccount {
+  id        String            @id @default(cuid())
+  code      String            @unique // e.g. "SYS:SETTLEMENT:NGN", "USR:<id>:SALARY"
+  name      String
+  type      LedgerAccountType
+  currency  String            @default("NGN")
+  userId    String?
+  createdAt DateTime          @default(now())
+
+  user          User?          @relation(fields: [userId], references: [id])
+  salaryAccount SalaryAccount?
+  wallet        Wallet?
+  entries       LedgerEntry[]
+
+  @@index([userId])
+}
+
+model LedgerTransaction {
+  id                    String            @id @default(cuid())
+  reference             String            @unique
+  userId                String?
+  type                  TransactionType
+  status                TransactionStatus @default(PENDING)
+  currency              String            @default("NGN")
+  amountMinor           BigInt
+  feeMinor              BigInt            @default(0)
+  description           String
+  sourceLabel           String
+  destinationLabel      String
+  walletId              String?
+  beneficiaryId         String?
+  splitExecutionId      String?
+  providerReference     String?
+  failureReason         String?
+  reversedTransactionId String?
+  metadata              Json?
+  createdAt             DateTime          @default(now())
+  updatedAt             DateTime          @updatedAt
+
+  user    User?         @relation(fields: [userId], references: [id])
+  entries LedgerEntry[]
+
+  @@index([userId, createdAt])
+  @@index([type, status])
+  @@index([providerReference])
+}
+
+model LedgerEntry {
+  id                  String               @id @default(cuid())
+  ledgerTransactionId String
+  ledgerAccountId     String
+  direction           LedgerEntryDirection
+  amountMinor         BigInt
+  createdAt           DateTime             @default(now())
+
+  ledgerTransaction LedgerTransaction @relation(fields: [ledgerTransactionId], references: [id], onDelete: Cascade)
+  ledgerAccount     LedgerAccount     @relation(fields: [ledgerAccountId], references: [id])
+
+  @@index([ledgerAccountId, createdAt])
+  @@index([ledgerTransactionId])
+}
+
+// ============================================================================
+// Webhooks, Notifications & Audit Log
+// ============================================================================
+
+model WebhookEvent {
+  id              String    @id @default(cuid())
+  provider        String
+  eventId         String    @unique
+  eventType       String
+  payload         Json
+  signatureValid  Boolean
+  processedAt     DateTime?
+  processingError String?
+  createdAt       DateTime  @default(now())
+
+  @@index([provider, eventType])
+}
+
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String
+  eventKey  String?   @unique // Prevents duplicate notifications for the same event
+  type      String
+  title     String
+  body      String
+  readAt    DateTime?
+  metadata  Json?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt, createdAt])
+}
+
+model AuditLog {
+  id           String   @id @default(cuid())
+  actorUserId  String?
+  actorRole    String   // "CUSTOMER" | "ADMIN" | "SYSTEM"
+  action       String   // e.g. "AUTH_LOGIN", "SPLIT_RULE_CREATED", "ADMIN_PAYIN_INITIATED"
+  resourceType String
+  resourceId   String?
+  ipAddress    String?
+  userAgent    String?
+  metadata     Json?
+  createdAt    DateTime @default(now())
+
+  actor User? @relation("ActorAuditLogs", fields: [actorUserId], references: [id])
+
+  @@index([actorUserId, createdAt])
+  @@index([resourceType, resourceId])
+  @@index([action])
+}
