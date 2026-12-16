@@ -198,12 +198,13 @@ const zeroNgn = formatMinorUnits(0, "NGN");
           >
             Approved
           </span>
-          <span
+          <RouterLink
             v-else
-            class="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-500"
+            to="/onboarding/kyc"
+            class="rounded-lg bg-sky-500 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-600"
           >
-            Coming in Commit 6
-          </span>
+            Start
+          </RouterLink>
         </li>
       </ul>
     </section>

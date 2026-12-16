@@ -15,8 +15,14 @@ export interface KycStartResult {
   provider: string;
   providerReference: string;
   status: KycStatus;
+  livenessRequired: boolean;
   livenessUrl?: string;
   metadata?: Record<string, unknown>;
+}
+
+export interface SubmitLivenessInput {
+  providerReference: string;
+  selfieBase64: string;
 }
 
 export interface KycStatusResult {
@@ -46,6 +52,7 @@ export interface VerificationProvider {
   readonly supportedCountries: readonly string[];
 
   startKyc(input: StartKycInput): Promise<KycStartResult>;
+  submitLiveness(input: SubmitLivenessInput): Promise<KycStatusResult>;
   getStatus(providerReference: string): Promise<KycStatusResult>;
   verifyWebhookSignature(rawBody: Buffer, signatureHeader: string | undefined): boolean;
   parseWebhookEvent(payload: unknown): NormalizedKycWebhookEvent;

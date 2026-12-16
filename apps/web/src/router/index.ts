@@ -7,6 +7,7 @@ import LoginView from "@/views/auth/LoginView.vue";
 import RegisterView from "@/views/auth/RegisterView.vue";
 import ResetPasswordView from "@/views/auth/ResetPasswordView.vue";
 import VerifyEmailView from "@/views/auth/VerifyEmailView.vue";
+import KycView from "@/views/onboarding/KycView.vue";
 import ProfileSetupView from "@/views/onboarding/ProfileSetupView.vue";
 
 export const router = createRouter({
@@ -38,6 +39,12 @@ export const router = createRouter({
       path: "/onboarding/profile",
       name: "onboarding-profile",
       component: ProfileSetupView,
+      meta: { requiresAuth: true, requiresEmailVerified: true },
+    },
+    {
+      path: "/onboarding/kyc",
+      name: "onboarding-kyc",
+      component: KycView,
       meta: { requiresAuth: true, requiresEmailVerified: true },
     },
   ],

@@ -132,5 +132,46 @@ export const openApiSpec = {
         },
       },
     },
+    "/kyc/status": {
+      get: {
+        tags: ["KYC"],
+        summary: "Get current user KYC status and masked latest verification record",
+        security: [{ bearerAuth: [] }],
+        responses: {
+          "200": { description: "Verification status and next step guidance" },
+        },
+      },
+    },
+    "/kyc/identity": {
+      post: {
+        tags: ["KYC"],
+        summary: "Submit regional identity document (Nigeria BVN/NIN or international ID)",
+        security: [{ bearerAuth: [] }],
+        responses: {
+          "201": { description: "Identity submitted; advances to liveness check" },
+          "400": { description: "Validation or unsupported jurisdiction error" },
+        },
+      },
+    },
+    "/kyc/liveness": {
+      post: {
+        tags: ["KYC"],
+        summary: "Submit selfie image for liveness verification",
+        security: [{ bearerAuth: [] }],
+        responses: {
+          "200": { description: "Liveness result and updated KYC status" },
+        },
+      },
+    },
+    "/kyc/webhooks/{provider}": {
+      post: {
+        tags: ["KYC"],
+        summary: "Receive HMAC-signed KYC status webhook from verification provider",
+        responses: {
+          "200": { description: "Webhook processed idempotently" },
+          "401": { description: "Invalid webhook signature" },
+        },
+      },
+    },
   },
 } as const;
