@@ -9,7 +9,7 @@ const router = useRouter();
 
 const navItems = [
   { label: "Dashboard", to: "/dashboard", icon: LayoutDashboard },
-  { label: "My Wallets", to: "/dashboard", icon: Wallet, soon: true },
+  { label: "My Wallets", to: "/wallets", icon: Wallet },
   { label: "Split Rules", to: "/dashboard", icon: Split, soon: true },
   { label: "Transactions", to: "/dashboard", icon: ReceiptText, soon: true },
   { label: "Profile & Setup", to: "/onboarding/profile", icon: Settings },

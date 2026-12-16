@@ -9,7 +9,10 @@ import { openApiSpec } from "./docs/openapi.js";
 import { errorHandler, notFoundHandler } from "./lib/errors.js";
 import { logger } from "./lib/logger.js";
 import { authRouter } from "./modules/auth/auth.routes.js";
+import { beneficiariesRouter } from "./modules/beneficiaries/beneficiaries.routes.js";
 import { kycRouter } from "./modules/kyc/kyc.routes.js";
+import { salaryAccountRouter } from "./modules/salary-account/salary-account.routes.js";
+import { walletsRouter } from "./modules/wallets/wallets.routes.js";
 import { healthRouter } from "./routes/health.routes.js";
 
 export function createApp() {
@@ -59,6 +62,9 @@ export function createApp() {
   app.use("/api/v1/health", healthRouter);
   app.use("/api/v1/auth", authRouter);
   app.use("/api/v1/kyc", kycRouter);
+  app.use("/api/v1/salary-account", salaryAccountRouter);
+  app.use("/api/v1/wallets", walletsRouter);
+  app.use("/api/v1/beneficiaries", beneficiariesRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

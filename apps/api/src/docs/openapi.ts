@@ -173,5 +173,76 @@ export const openApiSpec = {
         },
       },
     },
+    "/salary-account": {
+      get: {
+        tags: ["Salary Account"],
+        summary: "Get dedicated salary collection account and live ledger balance",
+        security: [{ bearerAuth: [] }],
+        responses: { "200": { description: "Salary account details or null" } },
+      },
+    },
+    "/salary-account/provision": {
+      post: {
+        tags: ["Salary Account"],
+        summary: "Provision dedicated virtual salary account (requires KYC approval)",
+        security: [{ bearerAuth: [] }],
+        responses: {
+          "201": { description: "Dedicated salary account provisioned" },
+          "403": { description: "KYC approval required" },
+        },
+      },
+    },
+    "/wallets": {
+      get: {
+        tags: ["Wallets"],
+        summary: "List user wallets with live ledger-derived balances",
+        security: [{ bearerAuth: [] }],
+        responses: { "200": { description: "Wallets and balance totals" } },
+      },
+      post: {
+        tags: ["Wallets"],
+        summary: "Create a new savings wallet",
+        security: [{ bearerAuth: [] }],
+        responses: { "201": { description: "Wallet created" } },
+      },
+    },
+    "/wallets/{id}/move-to-salary": {
+      post: {
+        tags: ["Wallets"],
+        summary: "Move funds from a savings wallet back to the dedicated salary account",
+        security: [{ bearerAuth: [] }],
+        responses: { "201": { description: "Internal ledger move completed" } },
+      },
+    },
+    "/beneficiaries": {
+      get: {
+        tags: ["Beneficiaries"],
+        summary: "List user beneficiaries with masked account numbers",
+        security: [{ bearerAuth: [] }],
+        responses: { "200": { description: "Beneficiaries list" } },
+      },
+      post: {
+        tags: ["Beneficiaries"],
+        summary: "Add a bank beneficiary",
+        security: [{ bearerAuth: [] }],
+        responses: { "201": { description: "Beneficiary created" } },
+      },
+    },
+    "/beneficiaries/banks": {
+      get: {
+        tags: ["Beneficiaries"],
+        summary: "List supported Nigerian banks from the active payment provider",
+        security: [{ bearerAuth: [] }],
+        responses: { "200": { description: "Bank directory" } },
+      },
+    },
+    "/beneficiaries/resolve": {
+      post: {
+        tags: ["Beneficiaries"],
+        summary: "Verify a bank account number and return account holder name",
+        security: [{ bearerAuth: [] }],
+        responses: { "200": { description: "Resolved account name" } },
+      },
+    },
   },
 } as const;
