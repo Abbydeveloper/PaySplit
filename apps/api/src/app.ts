@@ -12,6 +12,7 @@ import { authRouter } from "./modules/auth/auth.routes.js";
 import { beneficiariesRouter } from "./modules/beneficiaries/beneficiaries.routes.js";
 import { kycRouter } from "./modules/kyc/kyc.routes.js";
 import { salaryAccountRouter } from "./modules/salary-account/salary-account.routes.js";
+import { paymentWebhooksRouter, splitsRouter } from "./modules/splits/splits.routes.js";
 import { walletsRouter } from "./modules/wallets/wallets.routes.js";
 import { healthRouter } from "./routes/health.routes.js";
 
@@ -65,6 +66,8 @@ export function createApp() {
   app.use("/api/v1/salary-account", salaryAccountRouter);
   app.use("/api/v1/wallets", walletsRouter);
   app.use("/api/v1/beneficiaries", beneficiariesRouter);
+  app.use("/api/v1/splits", splitsRouter);
+  app.use("/api/v1/payments/webhooks", paymentWebhooksRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

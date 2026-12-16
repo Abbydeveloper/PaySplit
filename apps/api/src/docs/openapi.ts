@@ -244,5 +244,58 @@ export const openApiSpec = {
         responses: { "200": { description: "Resolved account name" } },
       },
     },
+    "/splits/rules": {
+      get: {
+        tags: ["Splits"],
+        summary: "List split rules ordered by priority",
+        security: [{ bearerAuth: [] }],
+        responses: { "200": { description: "Split rules list" } },
+      },
+      post: {
+        tags: ["Splits"],
+        summary: "Create a fixed or percentage split rule (max 1 per destination)",
+        security: [{ bearerAuth: [] }],
+        responses: { "201": { description: "Split rule created" } },
+      },
+    },
+    "/splits/preview": {
+      post: {
+        tags: ["Splits"],
+        summary: "Dry-run deterministic split calculation for a hypothetical salary amount",
+        security: [{ bearerAuth: [] }],
+        responses: { "200": { description: "Computed split plan" } },
+      },
+    },
+    "/splits/run": {
+      post: {
+        tags: ["Splits"],
+        summary: "Manually trigger an idempotent salary split (requires KYC approval)",
+        security: [{ bearerAuth: [] }],
+        responses: { "201": { description: "Split execution summary" } },
+      },
+    },
+    "/splits/executions": {
+      get: {
+        tags: ["Splits"],
+        summary: "List past split executions and per-destination item statuses",
+        security: [{ bearerAuth: [] }],
+        responses: { "200": { description: "Split executions history" } },
+      },
+    },
+    "/splits/items/{id}/retry": {
+      post: {
+        tags: ["Splits"],
+        summary: "Safely retry a failed beneficiary payout item",
+        security: [{ bearerAuth: [] }],
+        responses: { "200": { description: "Retry initiated" } },
+      },
+    },
+    "/payments/webhooks/{provider}": {
+      post: {
+        tags: ["Payments"],
+        summary: "Receive HMAC-SHA512 signed pay-in and disbursement webhooks",
+        responses: { "200": { description: "Webhook processed idempotently" } },
+      },
+    },
   },
 } as const;
