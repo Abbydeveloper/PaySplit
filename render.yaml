@@ -1,0 +1,51 @@
+services:
+  - type: web
+    name: paysplit-api
+    runtime: node
+    plan: free
+    buildCommand: pnpm install --frozen-lockfile && pnpm --filter @paysplit/shared build && pnpm --filter @paysplit/api exec prisma generate && pnpm --filter @paysplit/api build
+    startCommand: pnpm --filter @paysplit/api exec prisma migrate deploy && node apps/api/dist/index.js
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 4000
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: PAYMENT_PROVIDER
+        value: monnify
+      - key: KYC_PROVIDER_NG
+        value: dojah
+      - key: EMAIL_PROVIDER
+        value: console
+      - key: SCHEDULER_ENABLED
+        value: "true"
+      - key: DATABASE_URL
+        sync: false
+      - key: APP_URL
+        sync: false
+      - key: API_URL
+        sync: false
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      - key: PII_ENCRYPTION_KEY
+        sync: false
+      - key: MONNIFY_API_KEY
+        sync: false
+      - key: MONNIFY_SECRET_KEY
+        sync: false
+      - key: MONNIFY_CONTRACT_CODE
+        sync: false
+      - key: MONNIFY_SOURCE_ACCOUNT_NUMBER
+        sync: false
+      - key: MONNIFY_WEBHOOK_SECRET
+        sync: false
+      - key: DOJAH_APP_ID
+        sync: false
+      - key: DOJAH_PRIVATE_KEY
+        sync: false
+      - key: DOJAH_WEBHOOK_SECRET
+        sync: false
