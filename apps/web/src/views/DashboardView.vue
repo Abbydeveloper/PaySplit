@@ -1,11 +1,33 @@
 <script setup lang="ts">
 import { formatMinorUnits } from "@paysplit/shared";
+import { useQuery } from "@tanstack/vue-query";
 import { CheckCircle2, Circle, ShieldAlert } from "lucide-vue-next";
 import { computed } from "vue";
 import AppShell from "@/components/AppShell.vue";
+import { accountsApi } from "@/lib/accounts.api";
+import { splitsApi } from "@/lib/splits.api";
 import { useAuthStore } from "@/stores/auth.store";
 
 const auth = useAuthStore();
+
+const walletsQuery = useQuery({
+  queryKey: ["wallets"],
+  queryFn: () => accountsApi.listWallets(),
+});
+
+const salaryQuery = useQuery({
+  queryKey: ["salary-account"],
+  queryFn: () => accountsApi.getSalaryAccount(),
+});
+
+const rulesQuery = useQuery({
+  queryKey: ["split-rules"],
+  queryFn: () => splitsApi.listRules(),
+});
+
+const activeRuleCount = computed(
+  () => (rulesQuery.data.value?.rules ?? []).filter((r) => r.status === "ACTIVE").length
+);
 
 const greeting = computed(() => {
   const hour = new Date().getHours();
@@ -38,8 +60,6 @@ const nextExpectedSalaryLabel = computed(() => {
     year: "numeric",
   });
 });
-
-const zeroNgn = formatMinorUnits(0, "NGN");
 </script>
 
 <template>
@@ -73,18 +93,34 @@ const zeroNgn = formatMinorUnits(0, "NGN");
     <section class="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
       <div class="rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
         <p class="text-xs font-medium text-slate-500">Salary Account Balance</p>
-        <p class="mt-2 text-2xl font-semibold tracking-tight text-slate-900">{{ zeroNgn }}</p>
-        <p class="mt-1 text-xs text-slate-400">Dedicated virtual account pending KYC</p>
+        <p class="mt-2 text-2xl font-semibold tracking-tight text-slate-900">
+          {{ formatMinorUnits(salaryQuery.data.value?.salaryAccount?.balanceMinor ?? 0) }}
+        </p>
+        <p class="mt-1 text-xs text-slate-400">
+          {{
+            salaryQuery.data.value?.salaryAccount
+              ? `${salaryQuery.data.value.salaryAccount.bankName} · ${salaryQuery.data.value.salaryAccount.accountNumber}`
+              : "Provision dedicated account in My Wallets"
+          }}
+        </p>
       </div>
       <div class="rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
-        <p class="text-xs font-medium text-slate-500">Total Allocated</p>
-        <p class="mt-2 text-2xl font-semibold tracking-tight text-slate-900">{{ zeroNgn }}</p>
-        <p class="mt-1 text-xs text-slate-400">This pay cycle</p>
+        <p class="text-xs font-medium text-slate-500">Active Split Rules</p>
+        <p class="mt-2 text-2xl font-semibold tracking-tight text-slate-900">
+          {{ activeRuleCount }}
+        </p>
+        <p class="mt-1 text-xs text-slate-400">
+          <RouterLink to="/splits" class="text-sky-600 hover:underline">Manage rules &amp; Run Now</RouterLink>
+        </p>
       </div>
       <div class="rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
         <p class="text-xs font-medium text-slate-500">Total Wallet Balance</p>
-        <p class="mt-2 text-2xl font-semibold tracking-tight text-slate-900">{{ zeroNgn }}</p>
-        <p class="mt-1 text-xs text-slate-400">Across 0 Wallets</p>
+        <p class="mt-2 text-2xl font-semibold tracking-tight text-slate-900">
+          {{ formatMinorUnits(walletsQuery.data.value?.totalWalletBalanceMinor ?? 0) }}
+        </p>
+        <p class="mt-1 text-xs text-slate-400">
+          Across {{ walletsQuery.data.value?.wallets.length ?? 0 }} Wallets
+        </p>
       </div>
       <div class="rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
         <p class="text-xs font-medium text-slate-500">Next Expected Salary</p>

@@ -1,19 +1,45 @@
 <script setup lang="ts">
-import { LogOut, Settings, Split, Wallet, LayoutDashboard, ReceiptText } from "lucide-vue-next";
+import { useQuery } from "@tanstack/vue-query";
+import {
+  Bell,
+  LayoutDashboard,
+  LogOut,
+  ReceiptText,
+  Settings,
+  ShieldCheck,
+  Split,
+  Wallet,
+} from "lucide-vue-next";
+import { computed } from "vue";
 import { useRouter } from "vue-router";
+import { activityApi } from "@/lib/activity.api";
 import { useAuthStore } from "@/stores/auth.store";
 import BrandLogo from "./BrandLogo.vue";
 
 const auth = useAuthStore();
 const router = useRouter();
 
-const navItems = [
-  { label: "Dashboard", to: "/dashboard", icon: LayoutDashboard },
-  { label: "My Wallets", to: "/wallets", icon: Wallet },
-  { label: "Split Rules", to: "/splits", icon: Split },
-  { label: "Transactions", to: "/dashboard", icon: ReceiptText, soon: true },
-  { label: "Profile & Setup", to: "/onboarding/profile", icon: Settings },
-];
+const notificationsQuery = useQuery({
+  queryKey: ["notifications"],
+  queryFn: () => activityApi.listNotifications(),
+  enabled: computed(() => auth.isAuthenticated && auth.isEmailVerified),
+});
+
+const unreadCount = computed(() => notificationsQuery.data.value?.unreadCount ?? 0);
+
+const navItems = computed(() => {
+  const base = [
+    { label: "Dashboard", to: "/dashboard", icon: LayoutDashboard },
+    { label: "My Wallets", to: "/wallets", icon: Wallet },
+    { label: "Split Rules", to: "/splits", icon: Split },
+    { label: "Transactions", to: "/transactions", icon: ReceiptText },
+    { label: "Profile & Setup", to: "/onboarding/profile", icon: Settings },
+  ];
+  if (auth.user?.role === "ADMIN") {
+    base.push({ label: "Admin", to: "/admin", icon: ShieldCheck });
+  }
+  return base;
+});
 
 async function handleLogout() {
   await auth.logout();
@@ -45,6 +71,20 @@ async function handleLogout() {
         </div>
 
         <div class="flex items-center gap-3">
+          <RouterLink
+            to="/notifications"
+            class="relative rounded-lg p-2 text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+            aria-label="Notifications"
+          >
+            <Bell class="h-4 w-4" />
+            <span
+              v-if="unreadCount > 0"
+              class="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white"
+            >
+              {{ unreadCount }}
+            </span>
+          </RouterLink>
+
           <div class="hidden sm:block text-right">
             <p class="text-sm font-medium text-slate-900 leading-tight">
               {{ auth.user?.firstName }} {{ auth.user?.lastName }}

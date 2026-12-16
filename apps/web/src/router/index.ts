@@ -1,8 +1,11 @@
 import { createRouter, createWebHistory } from "vue-router";
 import { useAuthStore } from "@/stores/auth.store";
+import AdminDashboardView from "@/views/AdminDashboardView.vue";
 import DashboardView from "@/views/DashboardView.vue";
 import HomeView from "@/views/HomeView.vue";
+import NotificationsView from "@/views/NotificationsView.vue";
 import SplitRulesView from "@/views/SplitRulesView.vue";
+import TransactionsView from "@/views/TransactionsView.vue";
 import WalletsView from "@/views/WalletsView.vue";
 import ForgotPasswordView from "@/views/auth/ForgotPasswordView.vue";
 import LoginView from "@/views/auth/LoginView.vue";
@@ -50,6 +53,24 @@ export const router = createRouter({
       meta: { requiresAuth: true, requiresEmailVerified: true },
     },
     {
+      path: "/transactions",
+      name: "transactions",
+      component: TransactionsView,
+      meta: { requiresAuth: true, requiresEmailVerified: true },
+    },
+    {
+      path: "/notifications",
+      name: "notifications",
+      component: NotificationsView,
+      meta: { requiresAuth: true, requiresEmailVerified: true },
+    },
+    {
+      path: "/admin",
+      name: "admin",
+      component: AdminDashboardView,
+      meta: { requiresAuth: true, requiresAdmin: true },
+    },
+    {
       path: "/onboarding/profile",
       name: "onboarding-profile",
       component: ProfileSetupView,
@@ -76,6 +97,10 @@ router.beforeEach(async (to) => {
 
   if (to.meta.requiresEmailVerified && auth.isAuthenticated && !auth.isEmailVerified) {
     return { path: "/verify-email", query: { email: auth.user?.email } };
+  }
+
+  if (to.meta.requiresAdmin && auth.user?.role !== "ADMIN") {
+    return { path: "/dashboard" };
   }
 
   if (to.meta.guestOnly && auth.isAuthenticated && auth.isEmailVerified) {
