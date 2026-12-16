@@ -297,5 +297,85 @@ export const openApiSpec = {
         responses: { "200": { description: "Webhook processed idempotently" } },
       },
     },
+    "/transactions": {
+      get: {
+        tags: ["Transactions"],
+        summary: "List filterable user ledger transactions",
+        security: [{ bearerAuth: [] }],
+        responses: { "200": { description: "Paginated transactions" } },
+      },
+    },
+    "/transactions/{id}": {
+      get: {
+        tags: ["Transactions"],
+        summary: "Get transaction details including double-entry ledger legs",
+        security: [{ bearerAuth: [] }],
+        responses: { "200": { description: "Transaction detail" } },
+      },
+    },
+    "/transactions/{id}/receipt.pdf": {
+      get: {
+        tags: ["Transactions"],
+        summary: "Download PDF transaction receipt",
+        security: [{ bearerAuth: [] }],
+        responses: { "200": { description: "PDF receipt binary" } },
+      },
+    },
+    "/transactions/statement.csv": {
+      get: {
+        tags: ["Transactions"],
+        summary: "Download CSV account statement",
+        security: [{ bearerAuth: [] }],
+        responses: { "200": { description: "CSV file" } },
+      },
+    },
+    "/transactions/statement.pdf": {
+      get: {
+        tags: ["Transactions"],
+        summary: "Download PDF account statement",
+        security: [{ bearerAuth: [] }],
+        responses: { "200": { description: "PDF statement binary" } },
+      },
+    },
+    "/notifications": {
+      get: {
+        tags: ["Notifications"],
+        summary: "List in-app notifications and unread count",
+        security: [{ bearerAuth: [] }],
+        responses: { "200": { description: "Notifications list" } },
+      },
+    },
+    "/admin/overview": {
+      get: {
+        tags: ["Admin"],
+        summary: "Get platform metrics (Admin role required)",
+        security: [{ bearerAuth: [] }],
+        responses: { "200": { description: "Admin KPIs" } },
+      },
+    },
+    "/admin/users": {
+      get: {
+        tags: ["Admin"],
+        summary: "Inspect platform users, KYC status, and salary accounts",
+        security: [{ bearerAuth: [] }],
+        responses: { "200": { description: "Users list" } },
+      },
+    },
+    "/admin/transactions": {
+      get: {
+        tags: ["Admin"],
+        summary: "Inspect platform-wide ledger transactions",
+        security: [{ bearerAuth: [] }],
+        responses: { "200": { description: "Platform transactions" } },
+      },
+    },
+    "/admin/test-payin": {
+      post: {
+        tags: ["Admin"],
+        summary: "Initiate sandbox test salary pay-in for a user",
+        security: [{ bearerAuth: [] }],
+        responses: { "201": { description: "Test deposit credited and optional auto-split run" } },
+      },
+    },
   },
 } as const;

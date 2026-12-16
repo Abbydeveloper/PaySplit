@@ -8,11 +8,14 @@ import swaggerUi from "swagger-ui-express";
 import { openApiSpec } from "./docs/openapi.js";
 import { errorHandler, notFoundHandler } from "./lib/errors.js";
 import { logger } from "./lib/logger.js";
+import { adminRouter } from "./modules/admin/admin.routes.js";
 import { authRouter } from "./modules/auth/auth.routes.js";
 import { beneficiariesRouter } from "./modules/beneficiaries/beneficiaries.routes.js";
 import { kycRouter } from "./modules/kyc/kyc.routes.js";
+import { notificationsRouter } from "./modules/notifications/notifications.routes.js";
 import { salaryAccountRouter } from "./modules/salary-account/salary-account.routes.js";
 import { paymentWebhooksRouter, splitsRouter } from "./modules/splits/splits.routes.js";
+import { transactionsRouter } from "./modules/transactions/transactions.routes.js";
 import { walletsRouter } from "./modules/wallets/wallets.routes.js";
 import { healthRouter } from "./routes/health.routes.js";
 
@@ -68,6 +71,9 @@ export function createApp() {
   app.use("/api/v1/beneficiaries", beneficiariesRouter);
   app.use("/api/v1/splits", splitsRouter);
   app.use("/api/v1/payments/webhooks", paymentWebhooksRouter);
+  app.use("/api/v1/transactions", transactionsRouter);
+  app.use("/api/v1/notifications", notificationsRouter);
+  app.use("/api/v1/admin", adminRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);
