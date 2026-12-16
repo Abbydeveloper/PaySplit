@@ -1,13 +1,65 @@
 import { createRouter, createWebHistory } from "vue-router";
+import { useAuthStore } from "@/stores/auth.store";
+import DashboardView from "@/views/DashboardView.vue";
 import HomeView from "@/views/HomeView.vue";
+import ForgotPasswordView from "@/views/auth/ForgotPasswordView.vue";
+import LoginView from "@/views/auth/LoginView.vue";
+import RegisterView from "@/views/auth/RegisterView.vue";
+import ResetPasswordView from "@/views/auth/ResetPasswordView.vue";
+import VerifyEmailView from "@/views/auth/VerifyEmailView.vue";
+import ProfileSetupView from "@/views/onboarding/ProfileSetupView.vue";
 
 export const router = createRouter({
   history: createWebHistory(),
   routes: [
+    { path: "/", name: "home", component: HomeView, meta: { guestOnly: true } },
+    { path: "/login", name: "login", component: LoginView, meta: { guestOnly: true } },
+    { path: "/register", name: "register", component: RegisterView, meta: { guestOnly: true } },
+    { path: "/verify-email", name: "verify-email", component: VerifyEmailView },
     {
-      path: "/",
-      name: "home",
-      component: HomeView,
+      path: "/forgot-password",
+      name: "forgot-password",
+      component: ForgotPasswordView,
+      meta: { guestOnly: true },
+    },
+    {
+      path: "/reset-password",
+      name: "reset-password",
+      component: ResetPasswordView,
+      meta: { guestOnly: true },
+    },
+    {
+      path: "/dashboard",
+      name: "dashboard",
+      component: DashboardView,
+      meta: { requiresAuth: true, requiresEmailVerified: true },
+    },
+    {
+      path: "/onboarding/profile",
+      name: "onboarding-profile",
+      component: ProfileSetupView,
+      meta: { requiresAuth: true, requiresEmailVerified: true },
     },
   ],
+});
+
+router.beforeEach(async (to) => {
+  const auth = useAuthStore();
+  if (!auth.initialized) {
+    await auth.bootstrap();
+  }
+
+  if (to.meta.requiresAuth && !auth.isAuthenticated) {
+    return { path: "/login", query: { redirect: to.fullPath } };
+  }
+
+  if (to.meta.requiresEmailVerified && auth.isAuthenticated && !auth.isEmailVerified) {
+    return { path: "/verify-email", query: { email: auth.user?.email } };
+  }
+
+  if (to.meta.guestOnly && auth.isAuthenticated && auth.isEmailVerified) {
+    return { path: "/dashboard" };
+  }
+
+  return true;
 });

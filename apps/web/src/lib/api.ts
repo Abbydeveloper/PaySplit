@@ -11,20 +11,50 @@ export class ApiError extends Error {
   }
 }
 
+let accessTokenGetter: () => string | null = () => null;
+let tokenRefresher: (() => Promise<string | null>) | null = null;
+
+export function configureApiAuth(
+  getToken: () => string | null,
+  refreshToken: () => Promise<string | null>
+): void {
+  accessTokenGetter = getToken;
+  tokenRefresher = refreshToken;
+}
+
 export function getApiBaseUrl(): string {
   return (import.meta.env.VITE_API_URL ?? "http://localhost:4000/api/v1").replace(/\/$/, "");
 }
 
-export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
+export async function apiFetch<T>(
+  path: string,
+  init: RequestInit & { skipAuthRetry?: boolean } = {}
+): Promise<T> {
+  const { skipAuthRetry, ...fetchInit } = init;
   const url = `${getApiBaseUrl()}${path.startsWith("/") ? path : `/${path}`}`;
-  const response = await fetch(url, {
-    ...init,
-    credentials: "include",
-    headers: {
-      "Content-Type": "application/json",
-      ...(init.headers ?? {}),
-    },
+
+  const buildHeaders = (token: string | null): Record<string, string> => ({
+    "Content-Type": "application/json",
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...((fetchInit.headers as Record<string, string> | undefined) ?? {}),
   });
+
+  let response = await fetch(url, {
+    ...fetchInit,
+    credentials: "include",
+    headers: buildHeaders(accessTokenGetter()),
+  });
+
+  if (response.status === 401 && !skipAuthRetry && tokenRefresher) {
+    const nextToken = await tokenRefresher();
+    if (nextToken) {
+      response = await fetch(url, {
+        ...fetchInit,
+        credentials: "include",
+        headers: buildHeaders(nextToken),
+      });
+    }
+  }
 
   if (!response.ok) {
     let payload: { error?: { code?: string; message?: string; details?: unknown } } = {};

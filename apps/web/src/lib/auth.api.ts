@@ -1,0 +1,108 @@
+import type { KycStatus } from "@paysplit/shared";
+import { apiFetch } from "./api";
+
+export interface AuthUser {
+  id: string;
+  role: "CUSTOMER" | "ADMIN";
+  firstName: string;
+  lastName: string;
+  email: string;
+  emailVerified: boolean;
+  countryCode: string | null;
+  phoneNumber: string | null;
+  expectedSalaryDay: number | null;
+  kycStatus: KycStatus;
+  createdAt: string;
+}
+
+export interface AuthResponse {
+  user: AuthUser;
+  accessToken: string;
+}
+
+export const authApi = {
+  register(payload: {
+    firstName: string;
+    lastName: string;
+    email: string;
+    password: string;
+    confirmPassword: string;
+  }) {
+    return apiFetch<AuthResponse>("/auth/register", {
+      method: "POST",
+      body: JSON.stringify(payload),
+      skipAuthRetry: true,
+    });
+  },
+
+  verifyEmail(token: string) {
+    return apiFetch<{ user: AuthUser }>("/auth/verify-email", {
+      method: "POST",
+      body: JSON.stringify({ token }),
+      skipAuthRetry: true,
+    });
+  },
+
+  resendVerification(email: string) {
+    return apiFetch<{ sent: boolean }>("/auth/resend-verification", {
+      method: "POST",
+      body: JSON.stringify({ email }),
+      skipAuthRetry: true,
+    });
+  },
+
+  login(payload: { email: string; password: string }) {
+    return apiFetch<AuthResponse>("/auth/login", {
+      method: "POST",
+      body: JSON.stringify(payload),
+      skipAuthRetry: true,
+    });
+  },
+
+  refresh() {
+    return apiFetch<AuthResponse>("/auth/refresh", {
+      method: "POST",
+      skipAuthRetry: true,
+    });
+  },
+
+  logout() {
+    return apiFetch<void>("/auth/logout", {
+      method: "POST",
+      skipAuthRetry: true,
+    });
+  },
+
+  forgotPassword(email: string) {
+    return apiFetch<{ sent: boolean }>("/auth/forgot-password", {
+      method: "POST",
+      body: JSON.stringify({ email }),
+      skipAuthRetry: true,
+    });
+  },
+
+  resetPassword(payload: { token: string; password: string; confirmPassword: string }) {
+    return apiFetch<{ reset: boolean }>("/auth/reset-password", {
+      method: "POST",
+      body: JSON.stringify(payload),
+      skipAuthRetry: true,
+    });
+  },
+
+  me() {
+    return apiFetch<{ user: AuthUser }>("/auth/me");
+  },
+
+  updateProfile(payload: {
+    firstName?: string;
+    lastName?: string;
+    countryCode?: string;
+    phoneNumber?: string;
+    expectedSalaryDay?: number | null;
+  }) {
+    return apiFetch<{ user: AuthUser }>("/auth/profile", {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    });
+  },
+};
