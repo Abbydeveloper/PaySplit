@@ -2,6 +2,7 @@ import { createRouter, createWebHistory } from "vue-router";
 import { useAuthStore } from "@/stores/auth.store";
 import DashboardView from "@/views/DashboardView.vue";
 import HomeView from "@/views/HomeView.vue";
+import SplitRulesView from "@/views/SplitRulesView.vue";
 import WalletsView from "@/views/WalletsView.vue";
 import ForgotPasswordView from "@/views/auth/ForgotPasswordView.vue";
 import LoginView from "@/views/auth/LoginView.vue";
@@ -40,6 +41,12 @@ export const router = createRouter({
       path: "/wallets",
       name: "wallets",
       component: WalletsView,
+      meta: { requiresAuth: true, requiresEmailVerified: true },
+    },
+    {
+      path: "/splits",
+      name: "splits",
+      component: SplitRulesView,
       meta: { requiresAuth: true, requiresEmailVerified: true },
     },
     {
