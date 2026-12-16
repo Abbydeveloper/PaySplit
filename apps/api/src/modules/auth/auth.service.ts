@@ -1,0 +1,409 @@
+import type { User } from "@prisma/client";
+import { getEmailProvider } from "../../adapters/email/index.js";
+import {
+  buildPasswordResetEmail,
+  buildVerificationEmail,
+} from "../../adapters/email/templates.js";
+import { getEnv } from "../../config/env.js";
+import { recordAuditLog } from "../../lib/audit.js";
+import {
+  generateRandomToken,
+  hashPassword,
+  sha256,
+  verifyPassword,
+} from "../../lib/crypto.js";
+import { AppError } from "../../lib/errors.js";
+import {
+  signAccessToken,
+  signRefreshToken,
+  verifyRefreshToken,
+} from "../../lib/jwt.js";
+import { logger } from "../../lib/logger.js";
+import { prisma } from "../../lib/prisma.js";
+import type { LoginInput, RegisterInput, UpdateProfileInput } from "./auth.schemas.js";
+
+const EMAIL_TOKEN_TTL_MS = 24 * 60 * 60 * 1000;
+const RESET_TOKEN_TTL_MS = 60 * 60 * 1000;
+const REFRESH_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+export interface RequestMeta {
+  ipAddress?: string | null;
+  userAgent?: string | null;
+}
+
+export function toPublicUser(user: User) {
+  return {
+    id: user.id,
+    role: user.role,
+    firstName: user.firstName,
+    lastName: user.lastName,
+    email: user.email,
+    emailVerified: user.emailVerifiedAt !== null,
+    countryCode: user.countryCode,
+    phoneNumber: user.phoneNumber,
+    expectedSalaryDay: user.expectedSalaryDay,
+    kycStatus: user.kycStatus,
+    notificationPrefs: user.notificationPrefs,
+    createdAt: user.createdAt.toISOString(),
+  };
+}
+
+async function sendVerificationEmailForUser(user: User): Promise<void> {
+  const rawToken = generateRandomToken(32);
+  const tokenHash = sha256(rawToken);
+  const expiresAt = new Date(Date.now() + EMAIL_TOKEN_TTL_MS);
+
+  await prisma.emailVerificationToken.create({
+    data: {
+      userId: user.id,
+      tokenHash,
+      expiresAt,
+    },
+  });
+
+  const verifyUrl = `${getEnv().APP_URL}/verify-email?token=${rawToken}`;
+  const template = buildVerificationEmail(user.firstName, verifyUrl);
+
+  try {
+    await getEmailProvider().send({
+      to: user.email,
+      ...template,
+    });
+  } catch (err) {
+    logger.error({ err, userId: user.id }, "Failed to send verification email");
+  }
+}
+
+async function issueSessionTokens(user: User, meta: RequestMeta) {
+  const rawSessionSecret = generateRandomToken(32);
+  const session = await prisma.refreshSession.create({
+    data: {
+      userId: user.id,
+      tokenHash: sha256(rawSessionSecret),
+      ipAddress: meta.ipAddress ?? null,
+      userAgent: meta.userAgent ?? null,
+      expiresAt: new Date(Date.now() + REFRESH_TTL_MS),
+    },
+  });
+
+  const accessToken = signAccessToken({
+    sub: user.id,
+    role: user.role,
+    email: user.email,
+  });
+
+  const refreshToken = signRefreshToken({
+    sub: user.id,
+    sid: session.id,
+  });
+
+  await prisma.refreshSession.update({
+    where: { id: session.id },
+    data: { tokenHash: sha256(refreshToken) },
+  });
+
+  return { accessToken, refreshToken };
+}
+
+export async function registerUser(input: RegisterInput, meta: RequestMeta) {
+  const existing = await prisma.user.findUnique({ where: { email: input.email } });
+  if (existing) {
+    throw new AppError(409, "EMAIL_ALREADY_REGISTERED", "An account with this email already exists.");
+  }
+
+  const passwordHash = await hashPassword(input.password);
+  const user = await prisma.user.create({
+    data: {
+      firstName: input.firstName,
+      lastName: input.lastName,
+      email: input.email,
+      passwordHash,
+      role: "CUSTOMER",
+    },
+  });
+
+  await recordAuditLog({
+    actorUserId: user.id,
+    actorRole: user.role,
+    action: "AUTH_REGISTER",
+    resourceType: "User",
+    resourceId: user.id,
+    ipAddress: meta.ipAddress,
+    userAgent: meta.userAgent,
+  });
+
+  await sendVerificationEmailForUser(user);
+
+  const tokens = await issueSessionTokens(user, meta);
+  return { user: toPublicUser(user), ...tokens };
+}
+
+export async function verifyUserEmail(rawToken: string, meta: RequestMeta) {
+  const tokenHash = sha256(rawToken);
+  const record = await prisma.emailVerificationToken.findUnique({
+    where: { tokenHash },
+    include: { user: true },
+  });
+
+  if (!record || record.usedAt || record.expiresAt < new Date()) {
+    throw new AppError(400, "INVALID_OR_EXPIRED_TOKEN", "Verification link is invalid or has expired.");
+  }
+
+  const updatedUser = await prisma.$transaction(async (tx) => {
+    await tx.emailVerificationToken.update({
+      where: { id: record.id },
+      data: { usedAt: new Date() },
+    });
+
+    const user = await tx.user.update({
+      where: { id: record.userId },
+      data: { emailVerifiedAt: record.user.emailVerifiedAt ?? new Date() },
+    });
+
+    await recordAuditLog(
+      {
+        actorUserId: user.id,
+        actorRole: user.role,
+        action: "AUTH_EMAIL_VERIFIED",
+        resourceType: "User",
+        resourceId: user.id,
+        ipAddress: meta.ipAddress,
+        userAgent: meta.userAgent,
+      },
+      tx
+    );
+
+    return user;
+  });
+
+  return { user: toPublicUser(updatedUser) };
+}
+
+export async function resendVerificationEmail(email: string) {
+  const user = await prisma.user.findUnique({ where: { email } });
+  // Always return success to avoid email enumeration
+  if (!user || user.emailVerifiedAt !== null) {
+    return { sent: true };
+  }
+
+  await sendVerificationEmailForUser(user);
+  return { sent: true };
+}
+
+export async function loginUser(input: LoginInput, meta: RequestMeta) {
+  const user = await prisma.user.findUnique({ where: { email: input.email } });
+  if (!user || user.deletedAt) {
+    throw new AppError(401, "INVALID_CREDENTIALS", "Invalid email or password.");
+  }
+
+  const valid = await verifyPassword(input.password, user.passwordHash);
+  if (!valid) {
+    throw new AppError(401, "INVALID_CREDENTIALS", "Invalid email or password.");
+  }
+
+  await recordAuditLog({
+    actorUserId: user.id,
+    actorRole: user.role,
+    action: "AUTH_LOGIN",
+    resourceType: "User",
+    resourceId: user.id,
+    ipAddress: meta.ipAddress,
+    userAgent: meta.userAgent,
+  });
+
+  const tokens = await issueSessionTokens(user, meta);
+  return { user: toPublicUser(user), ...tokens };
+}
+
+export async function refreshUserSession(rawRefreshToken: string | undefined, meta: RequestMeta) {
+  if (!rawRefreshToken) {
+    throw new AppError(401, "UNAUTHORIZED", "Missing refresh token");
+  }
+
+  let payload;
+  try {
+    payload = verifyRefreshToken(rawRefreshToken);
+  } catch {
+    throw new AppError(401, "UNAUTHORIZED", "Invalid or expired refresh token");
+  }
+
+  const session = await prisma.refreshSession.findUnique({
+    where: { id: payload.sid },
+    include: { user: true },
+  });
+
+  const tokenHash = sha256(rawRefreshToken);
+  if (
+    !session ||
+    session.revokedAt !== null ||
+    session.expiresAt < new Date() ||
+    session.tokenHash !== tokenHash ||
+    session.user.deletedAt !== null
+  ) {
+    throw new AppError(401, "UNAUTHORIZED", "Refresh session is no longer valid");
+  }
+
+  // Rotate refresh session
+  await prisma.refreshSession.update({
+    where: { id: session.id },
+    data: { revokedAt: new Date() },
+  });
+
+  const tokens = await issueSessionTokens(session.user, meta);
+  return { user: toPublicUser(session.user), ...tokens };
+}
+
+export async function logoutUser(rawRefreshToken: string | undefined, meta: RequestMeta) {
+  if (!rawRefreshToken) {
+    return;
+  }
+
+  const tokenHash = sha256(rawRefreshToken);
+  const session = await prisma.refreshSession.findUnique({
+    where: { tokenHash },
+    include: { user: true },
+  });
+
+  if (session && !session.revokedAt) {
+    await prisma.refreshSession.update({
+      where: { id: session.id },
+      data: { revokedAt: new Date() },
+    });
+
+    await recordAuditLog({
+      actorUserId: session.userId,
+      actorRole: session.user.role,
+      action: "AUTH_LOGOUT",
+      resourceType: "RefreshSession",
+      resourceId: session.id,
+      ipAddress: meta.ipAddress,
+      userAgent: meta.userAgent,
+    });
+  }
+}
+
+export async function requestPasswordReset(email: string, meta: RequestMeta) {
+  const user = await prisma.user.findUnique({ where: { email } });
+  // Always succeed to avoid email enumeration
+  if (!user || user.deletedAt) {
+    return { sent: true };
+  }
+
+  const rawToken = generateRandomToken(32);
+  await prisma.passwordResetToken.create({
+    data: {
+      userId: user.id,
+      tokenHash: sha256(rawToken),
+      expiresAt: new Date(Date.now() + RESET_TOKEN_TTL_MS),
+    },
+  });
+
+  const resetPath = user.role === "ADMIN" ? "/admin/reset-password" : "/reset-password";
+  const resetUrl = `${getEnv().APP_URL}${resetPath}?token=${rawToken}`;
+  const template = buildPasswordResetEmail(user.firstName, resetUrl);
+
+  try {
+    await getEmailProvider().send({ to: user.email, ...template });
+  } catch (err) {
+    logger.error({ err, userId: user.id }, "Failed to send password reset email");
+  }
+
+  await recordAuditLog({
+    actorUserId: user.id,
+    actorRole: user.role,
+    action: "AUTH_PASSWORD_RESET_REQUESTED",
+    resourceType: "User",
+    resourceId: user.id,
+    ipAddress: meta.ipAddress,
+    userAgent: meta.userAgent,
+  });
+
+  return { sent: true };
+}
+
+export async function resetUserPassword(rawToken: string, newPassword: string, meta: RequestMeta) {
+  const tokenHash = sha256(rawToken);
+  const record = await prisma.passwordResetToken.findUnique({
+    where: { tokenHash },
+    include: { user: true },
+  });
+
+  if (!record || record.usedAt || record.expiresAt < new Date()) {
+    throw new AppError(400, "INVALID_OR_EXPIRED_TOKEN", "Password reset link is invalid or has expired.");
+  }
+
+  const passwordHash = await hashPassword(newPassword);
+
+  await prisma.$transaction(async (tx) => {
+    await tx.passwordResetToken.update({
+      where: { id: record.id },
+      data: { usedAt: new Date() },
+    });
+
+    await tx.user.update({
+      where: { id: record.userId },
+      data: { passwordHash },
+    });
+
+    // Revoke all active refresh sessions after password reset
+    await tx.refreshSession.updateMany({
+      where: { userId: record.userId, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+
+    await recordAuditLog(
+      {
+        actorUserId: record.userId,
+        actorRole: record.user.role,
+        action: "AUTH_PASSWORD_RESET_COMPLETED",
+        resourceType: "User",
+        resourceId: record.userId,
+        ipAddress: meta.ipAddress,
+        userAgent: meta.userAgent,
+      },
+      tx
+    );
+  });
+
+  return { reset: true };
+}
+
+export async function getCurrentUser(userId: string) {
+  const user = await prisma.user.findUnique({ where: { id: userId } });
+  if (!user || user.deletedAt) {
+    throw new AppError(404, "USER_NOT_FOUND", "User not found");
+  }
+  return toPublicUser(user);
+}
+
+export async function updateUserProfile(
+  userId: string,
+  input: UpdateProfileInput,
+  meta: RequestMeta
+) {
+  const user = await prisma.user.update({
+    where: { id: userId },
+    data: {
+      ...(input.firstName !== undefined ? { firstName: input.firstName } : {}),
+      ...(input.lastName !== undefined ? { lastName: input.lastName } : {}),
+      ...(input.countryCode !== undefined ? { countryCode: input.countryCode } : {}),
+      ...(input.phoneNumber !== undefined ? { phoneNumber: input.phoneNumber } : {}),
+      ...(input.expectedSalaryDay !== undefined
+        ? { expectedSalaryDay: input.expectedSalaryDay }
+        : {}),
+    },
+  });
+
+  await recordAuditLog({
+    actorUserId: user.id,
+    actorRole: user.role,
+    action: "USER_PROFILE_UPDATED",
+    resourceType: "User",
+    resourceId: user.id,
+    ipAddress: meta.ipAddress,
+    userAgent: meta.userAgent,
+    metadata: { updatedFields: Object.keys(input) },
+  });
+
+  return toPublicUser(user);
+}

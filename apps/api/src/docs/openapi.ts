@@ -12,18 +12,123 @@ export const openApiSpec = {
       description: "PaySplit API v1",
     },
   ],
+  components: {
+    securitySchemes: {
+      bearerAuth: {
+        type: "http",
+        scheme: "bearer",
+        bearerFormat: "JWT",
+      },
+    },
+  },
   paths: {
     "/health": {
       get: {
         tags: ["System"],
         summary: "Health check",
         responses: {
-          "200": {
-            description: "Service is healthy",
-          },
-          "503": {
-            description: "Database unavailable",
-          },
+          "200": { description: "Service is healthy" },
+          "503": { description: "Database unavailable" },
+        },
+      },
+    },
+    "/auth/register": {
+      post: {
+        tags: ["Auth"],
+        summary: "Register a new customer account and send verification email",
+        responses: {
+          "201": { description: "Account created with access token and refresh cookie" },
+          "400": { description: "Validation error" },
+          "409": { description: "Email already registered" },
+        },
+      },
+    },
+    "/auth/verify-email": {
+      post: {
+        tags: ["Auth"],
+        summary: "Verify email address using a single-use token",
+        responses: {
+          "200": { description: "Email verified" },
+          "400": { description: "Invalid or expired token" },
+        },
+      },
+    },
+    "/auth/resend-verification": {
+      post: {
+        tags: ["Auth"],
+        summary: "Resend email verification message",
+        responses: {
+          "200": { description: "Accepted" },
+        },
+      },
+    },
+    "/auth/login": {
+      post: {
+        tags: ["Auth"],
+        summary: "Sign in with email and password",
+        responses: {
+          "200": { description: "Authenticated with access token and refresh cookie" },
+          "401": { description: "Invalid credentials" },
+        },
+      },
+    },
+    "/auth/refresh": {
+      post: {
+        tags: ["Auth"],
+        summary: "Rotate HttpOnly refresh session and issue a new access token",
+        responses: {
+          "200": { description: "Session refreshed" },
+          "401": { description: "Invalid or expired refresh session" },
+        },
+      },
+    },
+    "/auth/logout": {
+      post: {
+        tags: ["Auth"],
+        summary: "Revoke current refresh session and clear cookie",
+        responses: {
+          "204": { description: "Logged out" },
+        },
+      },
+    },
+    "/auth/forgot-password": {
+      post: {
+        tags: ["Auth"],
+        summary: "Request a password reset email",
+        responses: {
+          "200": { description: "Accepted" },
+        },
+      },
+    },
+    "/auth/reset-password": {
+      post: {
+        tags: ["Auth"],
+        summary: "Reset password using a single-use reset token",
+        responses: {
+          "200": { description: "Password reset completed" },
+          "400": { description: "Invalid or expired token" },
+        },
+      },
+    },
+    "/auth/me": {
+      get: {
+        tags: ["Auth"],
+        summary: "Get the currently authenticated user profile",
+        security: [{ bearerAuth: [] }],
+        responses: {
+          "200": { description: "Authenticated user" },
+          "401": { description: "Unauthorized" },
+        },
+      },
+    },
+    "/auth/profile": {
+      patch: {
+        tags: ["Auth"],
+        summary: "Update profile (country, phone number, name, expected salary day)",
+        security: [{ bearerAuth: [] }],
+        responses: {
+          "200": { description: "Profile updated" },
+          "403": { description: "Email not verified" },
         },
       },
     },

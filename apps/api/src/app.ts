@@ -8,6 +8,7 @@ import swaggerUi from "swagger-ui-express";
 import { openApiSpec } from "./docs/openapi.js";
 import { errorHandler, notFoundHandler } from "./lib/errors.js";
 import { logger } from "./lib/logger.js";
+import { authRouter } from "./modules/auth/auth.routes.js";
 import { healthRouter } from "./routes/health.routes.js";
 
 export function createApp() {
@@ -55,6 +56,7 @@ export function createApp() {
 
   // API v1 routes
   app.use("/api/v1/health", healthRouter);
+  app.use("/api/v1/auth", authRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);
