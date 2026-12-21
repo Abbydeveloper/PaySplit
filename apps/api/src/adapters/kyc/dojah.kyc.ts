@@ -70,10 +70,29 @@ export class DojahKycAdapter implements VerificationProvider {
 
     if (!res.ok) {
       const errorText = await res.text();
+      let providerMessage: string | undefined;
+      try {
+        const parsed = JSON.parse(errorText) as { error?: string; message?: string };
+        providerMessage = parsed.error || parsed.message;
+      } catch {
+        // non-JSON response
+      }
+
+      if (res.status === 400 || res.status === 404) {
+        throw new AppError(
+          400,
+          "IDENTITY_VERIFICATION_FAILED",
+          providerMessage ?? `Unable to verify ${input.idType}.`,
+          { detail: errorText.slice(0, 300) }
+        );
+      }
+
       throw new AppError(
         502,
         "KYC_PROVIDER_ERROR",
-        `Dojah identity lookup failed (${res.status})`,
+        providerMessage
+          ? `Dojah identity lookup failed (${res.status}): ${providerMessage}`
+          : `Dojah identity lookup failed (${res.status})`,
         { detail: errorText.slice(0, 300) }
       );
     }
