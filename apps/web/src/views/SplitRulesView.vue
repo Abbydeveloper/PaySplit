@@ -1,36 +1,43 @@
 <script setup lang="ts">
-import { formatMinorUnits, type AllocationMethod } from "@paysplit/shared";
+import { formatMinorUnits } from "@paysplit/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
 import {
-  Calculator,
   Pause,
   Play,
   Plus,
   RefreshCw,
-  Split,
+  Search,
+  Send,
   Trash2,
+  Wallet as WalletIcon,
+  X,
 } from "lucide-vue-next";
 import { computed, ref } from "vue";
+import { RouterLink } from "vue-router";
 import AppShell from "@/components/AppShell.vue";
 import { accountsApi } from "@/lib/accounts.api";
 import { ApiError } from "@/lib/api";
-import { splitsApi, type SplitPreviewPlanDto, type SplitRuleDto } from "@/lib/splits.api";
-import { useAuthStore } from "@/stores/auth.store";
+import { splitsApi, type SplitRuleDto } from "@/lib/splits.api";
 
-const auth = useAuthStore();
 const queryClient = useQueryClient();
 
-const bannerError = ref<string | null>(null);
-const bannerSuccess = ref<string | null>(null);
+const showCreateModal = ref(false);
+const searchText = ref("");
+const statusFilter = ref<"ALL" | "ACTIVE" | "PAUSED">("ALL");
+const errorBanner = ref("");
+const successBanner = ref("");
 
-const rulesQuery = useQuery({
-  queryKey: ["split-rules"],
-  queryFn: () => splitsApi.listRules(),
-});
+// Create rule form
+const ruleName = ref("");
+const destinationType = ref<"WALLET" | "BENEFICIARY">("WALLET");
+const destinationId = ref("");
+const allocationMethod = ref<"FIXED" | "PERCENTAGE">("FIXED");
+const allocationInput = ref("");
+const priority = ref(1);
 
-const executionsQuery = useQuery({
-  queryKey: ["split-executions"],
-  queryFn: () => splitsApi.listExecutions(),
+const salaryQuery = useQuery({
+  queryKey: ["salary-account"],
+  queryFn: () => accountsApi.getSalaryAccount(),
 });
 
 const walletsQuery = useQuery({
@@ -43,510 +50,645 @@ const beneficiariesQuery = useQuery({
   queryFn: () => accountsApi.listBeneficiaries(),
 });
 
-const availableWallets = computed(() =>
-  (walletsQuery.data.value?.wallets ?? []).filter((w) => !w.hasSplitRule)
+const rulesQuery = useQuery({
+  queryKey: ["split-rules"],
+  queryFn: () => splitsApi.listRules(),
+});
+
+const executionsQuery = useQuery({
+  queryKey: ["split-executions"],
+  queryFn: () => splitsApi.listExecutions(),
+});
+
+const salaryBalanceMinor = computed(() =>
+  Number(salaryQuery.data.value?.salaryAccount?.balanceMinor ?? "0")
 );
-const availableBeneficiaries = computed(() =>
-  (beneficiariesQuery.data.value?.beneficiaries ?? []).filter((b) => !b.hasSplitRule)
+const wallets = computed(() => walletsQuery.data.value?.wallets ?? []);
+const beneficiaries = computed(() => beneficiariesQuery.data.value?.beneficiaries ?? []);
+const rules = computed(() => rulesQuery.data.value?.rules ?? []);
+const executions = computed(() => executionsQuery.data.value?.executions ?? []);
+
+const baselineMinor = computed(() => (salaryBalanceMinor.value > 0 ? salaryBalanceMinor.value : 85000000));
+
+function computeRuleAmount(r: SplitRuleDto): number {
+  if (r.allocationMethod === "FIXED") return Number(r.allocationValue);
+  return Math.floor((baselineMinor.value * Number(r.allocationValue)) / 10000);
+}
+
+const activeRules = computed(() => rules.value.filter((r) => r.status === "ACTIVE"));
+
+const totalAllocatedMinor = computed(() =>
+  activeRules.value.reduce((acc, r) => acc + computeRuleAmount(r), 0)
 );
 
-// Create rule form
-const showForm = ref(false);
-const ruleName = ref("");
-const destinationType = ref<"WALLET" | "BENEFICIARY">("WALLET");
-const walletId = ref("");
-const beneficiaryId = ref("");
-const allocationMethod = ref<AllocationMethod>("PERCENTAGE");
-const allocationInput = ref("10");
-const priority = ref(1);
+const remainderMinor = computed(() => Math.max(0, baselineMinor.value - totalAllocatedMinor.value));
+
+const allocationPercent = computed(() => {
+  if (baselineMinor.value <= 0) return 0;
+  return Math.min(100, Math.round((totalAllocatedMinor.value / baselineMinor.value) * 100));
+});
+
+const segmentPalette = [
+  "#33A7F5",
+  "#14B8A6",
+  "#0F172A",
+  "#1D4ED8",
+  "#1E3A8A",
+  "#60A5FA",
+  "#FF9538",
+];
+
+const barSegments = computed(() => {
+  const denom = Math.max(baselineMinor.value, totalAllocatedMinor.value, 1);
+  return activeRules.value.map((r, idx) => {
+    const amt = computeRuleAmount(r);
+    return {
+      id: r.id,
+      label: r.name,
+      color: segmentPalette[idx % segmentPalette.length],
+      widthPct: Math.max(2, (amt / denom) * 100),
+      amountMinor: amt,
+    };
+  });
+});
+
+const filteredRules = computed(() =>
+  rules.value.filter((r) => {
+    if (statusFilter.value === "ACTIVE" && r.status !== "ACTIVE") return false;
+    if (statusFilter.value === "PAUSED" && r.status !== "PAUSED") return false;
+    if (searchText.value.trim()) {
+      const q = searchText.value.trim().toLowerCase();
+      return (
+        r.name.toLowerCase().includes(q) ||
+        r.destinationLabel.toLowerCase().includes(q)
+      );
+    }
+    return true;
+  })
+);
+
+function formatNgn(minor: number | string) {
+  return formatMinorUnits(Number(minor), "NGN");
+}
+
+function formatMethod(r: SplitRuleDto) {
+  if (r.allocationMethod === "FIXED") return formatNgn(r.allocationValue);
+  return `${(Number(r.allocationValue) / 100).toFixed(Number(r.allocationValue) % 100 === 0 ? 0 : 2)}%`;
+}
+
+function formatDate(iso: string) {
+  return new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  }).format(new Date(iso));
+}
 
 const createRuleMutation = useMutation({
   mutationFn: () => {
-    const rawNum = Number(allocationInput.value);
-    const allocationValue =
-      allocationMethod.value === "PERCENTAGE"
-        ? Math.round(rawNum * 100) // % -> basis points
-        : Math.round(rawNum * 100); // Naira -> kobo
-
+    const value =
+      allocationMethod.value === "FIXED"
+        ? Math.round(Number(allocationInput.value) * 100)
+        : Math.round(Number(allocationInput.value) * 100);
     return splitsApi.createRule({
-      name: ruleName.value,
+      name: ruleName.value.trim(),
       destinationType: destinationType.value,
-      walletId: destinationType.value === "WALLET" ? walletId.value : undefined,
-      beneficiaryId: destinationType.value === "BENEFICIARY" ? beneficiaryId.value : undefined,
+      walletId: destinationType.value === "WALLET" ? destinationId.value : undefined,
+      beneficiaryId: destinationType.value === "BENEFICIARY" ? destinationId.value : undefined,
       allocationMethod: allocationMethod.value,
-      allocationValue,
+      allocationValue: value,
       priority: priority.value,
-      status: "ACTIVE",
     });
   },
-  onSuccess: async () => {
-    bannerError.value = null;
-    bannerSuccess.value = `Split rule "${ruleName.value}" created.`;
+  onSuccess: () => {
     ruleName.value = "";
-    walletId.value = "";
-    beneficiaryId.value = "";
-    showForm.value = false;
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: ["split-rules"] }),
-      queryClient.invalidateQueries({ queryKey: ["wallets"] }),
-      queryClient.invalidateQueries({ queryKey: ["beneficiaries"] }),
-    ]);
+    destinationId.value = "";
+    allocationInput.value = "";
+    priority.value = 1;
+    showCreateModal.value = false;
+    errorBanner.value = "";
+    successBanner.value = "Split rule activated.";
+    void queryClient.invalidateQueries({ queryKey: ["split-rules"] });
   },
   onError: (err) => {
-    bannerError.value = err instanceof ApiError ? err.message : "Could not create split rule.";
+    errorBanner.value = err instanceof ApiError ? err.message : "Could not create split rule.";
   },
 });
 
-const toggleStatusMutation = useMutation({
-  mutationFn: (rule: SplitRuleDto) =>
-    splitsApi.updateRule(rule.id, {
-      status: rule.status === "ACTIVE" ? "PAUSED" : "ACTIVE",
-    }),
-  onSuccess: async () => {
-    bannerError.value = null;
-    await queryClient.invalidateQueries({ queryKey: ["split-rules"] });
+const toggleRuleMutation = useMutation({
+  mutationFn: (r: SplitRuleDto) =>
+    splitsApi.updateRule(r.id, { status: r.status === "ACTIVE" ? "PAUSED" : "ACTIVE" }),
+  onSuccess: () => {
+    void queryClient.invalidateQueries({ queryKey: ["split-rules"] });
   },
   onError: (err) => {
-    bannerError.value = err instanceof ApiError ? err.message : "Could not update rule.";
+    errorBanner.value = err instanceof ApiError ? err.message : "Could not update rule.";
   },
 });
 
 const deleteRuleMutation = useMutation({
   mutationFn: (id: string) => splitsApi.deleteRule(id),
-  onSuccess: async () => {
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: ["split-rules"] }),
-      queryClient.invalidateQueries({ queryKey: ["wallets"] }),
-      queryClient.invalidateQueries({ queryKey: ["beneficiaries"] }),
-    ]);
+  onSuccess: () => {
+    successBanner.value = "Split rule deleted.";
+    void queryClient.invalidateQueries({ queryKey: ["split-rules"] });
   },
   onError: (err) => {
-    bannerError.value = err instanceof ApiError ? err.message : "Could not delete rule.";
+    errorBanner.value = err instanceof ApiError ? err.message : "Could not delete rule.";
   },
 });
 
-// Dry-run preview
-const previewSalaryNaira = ref("600000");
-const previewPlan = ref<SplitPreviewPlanDto | null>(null);
-
-const previewMutation = useMutation({
-  mutationFn: () => splitsApi.preview(Math.round(Number(previewSalaryNaira.value) * 100)),
-  onSuccess: (res) => {
-    bannerError.value = null;
-    previewPlan.value = res.plan;
-  },
-  onError: (err) => {
-    bannerError.value = err instanceof ApiError ? err.message : "Could not preview split.";
-  },
-});
-
-// Manual Run Now
 const runNowMutation = useMutation({
-  mutationFn: () => splitsApi.runNow({}),
-  onSuccess: async (res) => {
-    bannerError.value = null;
-    bannerSuccess.value = `Split ${res.execution.reference} finished with status ${res.execution.status}.`;
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: ["split-executions"] }),
-      queryClient.invalidateQueries({ queryKey: ["wallets"] }),
-      queryClient.invalidateQueries({ queryKey: ["salary-account"] }),
-    ]);
+  mutationFn: () => splitsApi.runNow(),
+  onSuccess: () => {
+    errorBanner.value = "";
+    successBanner.value = "Manual split executed.";
+    void queryClient.invalidateQueries({ queryKey: ["split-executions"] });
+    void queryClient.invalidateQueries({ queryKey: ["salary-account"] });
+    void queryClient.invalidateQueries({ queryKey: ["wallets"] });
   },
   onError: (err) => {
-    bannerError.value = err instanceof ApiError ? err.message : "Could not run split.";
+    errorBanner.value = err instanceof ApiError ? err.message : "Could not execute split.";
   },
 });
 
-const retryItemMutation = useMutation({
+const retryMutation = useMutation({
   mutationFn: (itemId: string) => splitsApi.retryItem(itemId),
-  onSuccess: async () => {
-    bannerError.value = null;
-    bannerSuccess.value = "Retry initiated for failed transfer.";
-    await queryClient.invalidateQueries({ queryKey: ["split-executions"] });
+  onSuccess: () => {
+    successBanner.value = "Payout retry initiated.";
+    void queryClient.invalidateQueries({ queryKey: ["split-executions"] });
   },
   onError: (err) => {
-    bannerError.value = err instanceof ApiError ? err.message : "Retry failed.";
+    errorBanner.value = err instanceof ApiError ? err.message : "Retry failed.";
   },
 });
-
-function formatRuleValue(rule: { allocationMethod: AllocationMethod; allocationValue: number }) {
-  if (rule.allocationMethod === "PERCENTAGE") {
-    return `${(rule.allocationValue / 100).toFixed(2).replace(/\.00$/, "")}%`;
-  }
-  return formatMinorUnits(rule.allocationValue);
-}
 </script>
 
 <template>
   <AppShell>
     <div class="space-y-6">
-      <div
-        v-if="bannerError"
-        role="alert"
-        class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
-      >
-        {{ bannerError }}
-      </div>
-      <div
-        v-if="bannerSuccess"
-        class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700"
-      >
-        {{ bannerSuccess }}
-      </div>
-
-      <!-- Header & Run Now -->
-      <section class="rounded-2xl bg-[#071B34] p-6 text-white shadow-sm">
-        <div class="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <p class="text-xs font-medium uppercase tracking-wider text-sky-300">
-              Automated Pay-Cycle Routing
-            </p>
-            <h1 class="mt-1 text-2xl font-bold">Split Rules</h1>
-            <p class="mt-1 text-sm text-slate-300">
-              Rules run in priority order (1 = highest). Percentages use your original confirmed
-              salary; insufficient-fund rules are skipped, never partially paid.
-            </p>
-          </div>
-          <div class="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              class="inline-flex items-center gap-1.5 rounded-xl bg-white/10 px-4 py-2.5 text-sm font-semibold text-white hover:bg-white/20 cursor-pointer"
-              @click="showForm = !showForm"
-            >
-              <Plus class="h-4 w-4" />
-              <span>New Rule</span>
-            </button>
-            <button
-              type="button"
-              :disabled="!auth.isKycApproved || runNowMutation.isPending.value"
-              class="inline-flex items-center gap-1.5 rounded-xl bg-sky-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-sky-400 disabled:opacity-50 cursor-pointer"
-              @click="runNowMutation.mutate()"
-            >
-              <Play class="h-4 w-4" />
-              <span>{{ runNowMutation.isPending.value ? "Running..." : "Run Split Now" }}</span>
-            </button>
-          </div>
-        </div>
-      </section>
-
-      <!-- Create Split Rule Form -->
-      <form
-        v-if="showForm"
-        class="grid gap-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:grid-cols-2 lg:grid-cols-3"
-        @submit.prevent="createRuleMutation.mutate()"
-      >
+      <!-- Header (exact Figma) -->
+      <div class="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <label class="block text-xs font-medium text-slate-700">Rule Name</label>
-          <input
-            v-model="ruleName"
-            required
-            placeholder="e.g. Monthly Savings, Mum Support"
-            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-          />
-        </div>
-        <div>
-          <label class="block text-xs font-medium text-slate-700">Destination Type</label>
-          <select
-            v-model="destinationType"
-            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-          >
-            <option value="WALLET">Savings Wallet</option>
-            <option value="BENEFICIARY">External Beneficiary</option>
-          </select>
-        </div>
-        <div v-if="destinationType === 'WALLET'">
-          <label class="block text-xs font-medium text-slate-700">Select Wallet</label>
-          <select
-            v-model="walletId"
-            required
-            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-          >
-            <option value="" disabled>Choose wallet</option>
-            <option v-for="w in availableWallets" :key="w.id" :value="w.id">
-              {{ w.name }} ({{ w.category }})
-            </option>
-          </select>
-        </div>
-        <div v-else>
-          <label class="block text-xs font-medium text-slate-700">Select Beneficiary</label>
-          <select
-            v-model="beneficiaryId"
-            required
-            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-          >
-            <option value="" disabled>Choose beneficiary</option>
-            <option v-for="b in availableBeneficiaries" :key="b.id" :value="b.id">
-              {{ b.name }} — {{ b.bankName }} ({{ b.accountNumberMasked }})
-            </option>
-          </select>
-        </div>
-        <div>
-          <label class="block text-xs font-medium text-slate-700">Allocation Method</label>
-          <select
-            v-model="allocationMethod"
-            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-          >
-            <option value="PERCENTAGE">Percentage of Salary (%)</option>
-            <option value="FIXED">Fixed Amount (NGN)</option>
-          </select>
-        </div>
-        <div>
-          <label class="block text-xs font-medium text-slate-700">
-            {{ allocationMethod === "PERCENTAGE" ? "Percentage (e.g. 10)" : "Amount in NGN (e.g. 100000)" }}
-          </label>
-          <input
-            v-model="allocationInput"
-            type="number"
-            min="0.01"
-            :max="allocationMethod === 'PERCENTAGE' ? 100 : undefined"
-            step="any"
-            required
-            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-          />
-        </div>
-        <div>
-          <label class="block text-xs font-medium text-slate-700">Priority (1 highest – 10 lowest)</label>
-          <input
-            v-model.number="priority"
-            type="number"
-            min="1"
-            max="10"
-            required
-            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-          />
-        </div>
-        <div class="sm:col-span-2 lg:col-span-3 flex justify-end gap-2">
-          <button
-            type="button"
-            class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-700 cursor-pointer"
-            @click="showForm = false"
-          >
-            Cancel
-          </button>
-          <button
-            type="submit"
-            :disabled="createRuleMutation.isPending.value"
-            class="rounded-lg bg-sky-500 px-4 py-1.5 text-sm font-semibold text-white hover:bg-sky-600 cursor-pointer"
-          >
-            {{ createRuleMutation.isPending.value ? "Saving..." : "Save Rule" }}
-          </button>
-        </div>
-      </form>
-
-      <!-- Active Rules List -->
-      <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
-        <h2 class="text-lg font-semibold text-slate-900">Configured Rules</h2>
-
-        <div
-          v-if="!rulesQuery.data.value?.rules.length"
-          class="mt-4 rounded-xl border border-dashed border-slate-200 p-8 text-center"
-        >
-          <Split class="mx-auto h-8 w-8 text-slate-400" />
-          <p class="mt-2 text-sm font-medium text-slate-700">No split rules yet</p>
-          <p class="mt-1 text-xs text-slate-500">
-            Create wallets or beneficiaries first, then add fixed or percentage rules here.
+          <h1 class="text-xl font-semibold text-[#111827]">Split Rules</h1>
+          <p class="mt-0.5 text-xs text-[#7C7C7C]">
+            <RouterLink to="/dashboard" class="text-[#33A7F5] hover:underline">Dashboard</RouterLink>
+            <span class="mx-1.5">/</span>
+            <span>Split Rules</span>
           </p>
         </div>
 
-        <ul v-else class="mt-4 divide-y divide-slate-100">
-          <li
-            v-for="rule in rulesQuery.data.value.rules"
-            :key="rule.id"
-            class="flex flex-wrap items-center justify-between gap-3 py-3.5"
+        <div class="flex items-center gap-2.5">
+          <button
+            type="button"
+            :disabled="runNowMutation.isPending.value || activeRules.length === 0"
+            class="inline-flex items-center gap-1.5 rounded-xl border border-[#D6EDFD] bg-white px-4 py-2 text-xs font-semibold text-[#1F6493] hover:bg-[#EBF6FE] disabled:opacity-50 cursor-pointer"
+            @click="runNowMutation.mutate()"
           >
-            <div class="flex items-center gap-3">
-              <span
-                class="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-xs font-bold text-slate-700"
-              >
-                P{{ rule.priority }}
-              </span>
-              <div>
-                <div class="flex items-center gap-2">
-                  <p class="text-sm font-semibold text-slate-900">{{ rule.name }}</p>
-                  <span
-                    class="rounded-full px-2 py-0.5 text-[11px] font-medium"
-                    :class="
-                      rule.status === 'ACTIVE'
-                        ? 'bg-emerald-50 text-emerald-700'
-                        : 'bg-amber-50 text-amber-700'
-                    "
-                  >
-                    {{ rule.status }}
-                  </span>
-                </div>
-                <p class="text-xs text-slate-500">
-                  {{ rule.destinationType }} · {{ rule.destinationLabel }}
-                </p>
-              </div>
-            </div>
+            <Play class="h-3.5 w-3.5" />
+            <span>{{ runNowMutation.isPending.value ? "Running..." : "Run Split Now" }}</span>
+          </button>
+          <button
+            type="button"
+            class="inline-flex items-center gap-1.5 rounded-xl bg-[#33A7F5] px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-[#2986C4] cursor-pointer"
+            @click="showCreateModal = true"
+          >
+            <Plus class="h-3.5 w-3.5" />
+            <span>Add New Rule</span>
+          </button>
+        </div>
+      </div>
 
-            <div class="flex items-center gap-3">
-              <span class="font-mono text-sm font-semibold text-slate-900">
-                {{ formatRuleValue(rule) }}
-              </span>
-              <button
-                type="button"
-                class="rounded-lg border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-50 cursor-pointer"
-                :title="rule.status === 'ACTIVE' ? 'Pause rule' : 'Activate rule'"
-                @click="toggleStatusMutation.mutate(rule)"
-              >
-                <Pause v-if="rule.status === 'ACTIVE'" class="h-4 w-4" />
-                <Play v-else class="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                class="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
-                title="Delete rule"
-                @click="deleteRuleMutation.mutate(rule.id)"
-              >
-                <Trash2 class="h-4 w-4" />
-              </button>
-            </div>
-          </li>
-        </ul>
-      </section>
+      <div
+        v-if="errorBanner"
+        class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700"
+      >
+        {{ errorBanner }}
+      </div>
+      <div
+        v-if="successBanner"
+        class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-700"
+      >
+        {{ successBanner }}
+      </div>
 
-      <!-- Dry-Run Simulator -->
-      <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
-        <div class="flex flex-wrap items-end justify-between gap-4">
+      <!-- Figma Soft Blue Salary Baseline & Multi-Segment Progress Card -->
+      <section class="rounded-2xl bg-[#F2F7FB] p-6">
+        <div class="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <h2 class="text-lg font-semibold text-slate-900">Dry-Run Split Simulator</h2>
-            <p class="text-sm text-slate-500">
-              Preview exactly how your next salary deposit will be allocated before any money moves.
+            <p class="text-xs font-medium text-[#5F5F5F]">
+              {{ salaryBalanceMinor > 0 ? "Current Salary Balance" : "Monthly Salary Baseline (Preview)" }}
+            </p>
+            <p class="mt-1 text-3xl font-bold text-[#111827] tabular-nums">
+              {{ formatNgn(baselineMinor) }}
             </p>
           </div>
-          <form class="flex items-center gap-2" @submit.prevent="previewMutation.mutate()">
-            <input
-              v-model="previewSalaryNaira"
-              type="number"
-              min="1"
-              step="any"
-              class="w-40 rounded-lg border border-slate-300 px-3 py-2 text-sm"
-              placeholder="Salary in NGN"
-            />
-            <button
-              type="submit"
-              :disabled="previewMutation.isPending.value"
-              class="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 cursor-pointer"
-            >
-              <Calculator class="h-4 w-4" />
-              <span>Preview</span>
-            </button>
-          </form>
-        </div>
-
-        <div v-if="previewPlan" class="mt-4 space-y-3">
-          <div class="grid gap-3 sm:grid-cols-3">
-            <div class="rounded-xl bg-slate-50 p-3">
-              <p class="text-xs text-slate-500">To Wallets</p>
-              <p class="text-lg font-bold text-slate-900">
-                {{ formatMinorUnits(previewPlan.totalAllocatedWalletsMinor) }}
+          <div class="flex items-center gap-8">
+            <div class="text-right">
+              <p class="text-[11px] text-[#7C7C7C]">Total Allocated</p>
+              <p class="mt-0.5 text-base font-bold text-[#111827] tabular-nums">
+                {{ formatNgn(totalAllocatedMinor) }}
               </p>
             </div>
-            <div class="rounded-xl bg-slate-50 p-3">
-              <p class="text-xs text-slate-500">To Beneficiaries</p>
-              <p class="text-lg font-bold text-slate-900">
-                {{ formatMinorUnits(previewPlan.totalAllocatedBeneficiariesMinor) }}
-              </p>
-            </div>
-            <div class="rounded-xl bg-sky-50 p-3">
-              <p class="text-xs text-sky-700">Remaining in Salary Account</p>
-              <p class="text-lg font-bold text-sky-900">
-                {{ formatMinorUnits(previewPlan.remainingSalaryMinor) }}
+            <div class="text-right">
+              <p class="text-[11px] text-[#7C7C7C]">Spend Account Remainder</p>
+              <p class="mt-0.5 text-base font-bold text-[#34C759] tabular-nums">
+                {{ formatNgn(remainderMinor) }}
               </p>
             </div>
           </div>
+        </div>
 
-          <ul class="divide-y divide-slate-100 rounded-xl border border-slate-200 px-4">
-            <li
-              v-for="item in previewPlan.items"
-              :key="item.ruleId"
-              class="flex items-center justify-between py-2.5 text-sm"
+        <div class="mt-5">
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-semibold text-[#111827]">
+              Allocation Progress: {{ allocationPercent }}% of Salary
+            </span>
+            <span class="text-[#7C7C7C] tabular-nums">
+              {{ formatNgn(remainderMinor) }} unallocated
+            </span>
+          </div>
+
+          <!-- Multi-segment stacked bar (exact Figma) -->
+          <div class="mt-2.5 flex h-3.5 w-full overflow-hidden rounded-full bg-[#E5E7EB]">
+            <div
+              v-for="seg in barSegments"
+              :key="seg.id"
+              :style="{ width: `${seg.widthPct}%`, backgroundColor: seg.color }"
+              :title="`${seg.label}: ${formatNgn(seg.amountMinor)}`"
+              class="h-full transition-all"
+            />
+          </div>
+
+          <!-- Legend -->
+          <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-[#5F5F5F]">
+            <span
+              v-for="seg in barSegments"
+              :key="seg.id"
+              class="inline-flex items-center gap-1.5"
             >
-              <div>
-                <span class="font-medium text-slate-900">P{{ item.priority }} · {{ item.ruleName }}</span>
-                <span class="ml-2 text-xs text-slate-500">{{ item.destinationLabel }}</span>
-              </div>
-              <div class="text-right">
-                <span
-                  v-if="item.skipped"
-                  class="rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-700"
-                >
-                  Skipped (insufficient funds)
-                </span>
-                <span v-else class="font-mono font-semibold text-emerald-700">
-                  {{ formatMinorUnits(item.allocatedAmountMinor) }}
-                </span>
-              </div>
-            </li>
-          </ul>
+              <span class="h-2 w-2 rounded-full" :style="{ backgroundColor: seg.color }" />
+              {{ seg.label }}
+            </span>
+            <span class="inline-flex items-center gap-1.5">
+              <span class="h-2 w-2 rounded-full bg-[#CBD5E1]" />
+              Spend Balance
+            </span>
+          </div>
         </div>
       </section>
 
-      <!-- Past Executions -->
-      <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
-        <h2 class="text-lg font-semibold text-slate-900">Recent Split Runs</h2>
-        <p v-if="!executionsQuery.data.value?.executions.length" class="mt-3 text-sm text-slate-500">
-          No split executions yet.
-        </p>
-        <div v-else class="mt-4 space-y-4">
+      <!-- All Salary Rules Card (exact Figma table) -->
+      <section class="rounded-2xl border border-[#EBEBEB] bg-white p-5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <h2 class="text-sm font-semibold text-[#111827]">All Salary Rules</h2>
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="relative">
+              <Search class="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-[#9A9A9A]" />
+              <input
+                v-model="searchText"
+                type="text"
+                placeholder="Search"
+                class="w-44 rounded-lg border border-[#E6E6E6] bg-[#FBFBFB] py-1.5 pl-8 pr-3 text-xs text-[#111827] placeholder-[#9A9A9A] focus:border-[#33A7F5] focus:outline-none"
+              />
+            </div>
+            <div class="inline-flex rounded-lg border border-[#EBEBEB] bg-[#F7F7F7] p-0.5 text-[11px]">
+              <button
+                v-for="tab in ['ALL', 'ACTIVE', 'PAUSED'] as const"
+                :key="tab"
+                type="button"
+                :class="[
+                  'rounded-md px-2.5 py-1 font-medium capitalize cursor-pointer',
+                  statusFilter === tab
+                    ? 'bg-white text-[#111827] shadow-xs'
+                    : 'text-[#7C7C7C] hover:text-[#111827]',
+                ]"
+                @click="statusFilter = tab"
+              >
+                {{ tab.toLowerCase() }}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div v-if="filteredRules.length === 0" class="py-12 text-center">
+          <p class="text-sm font-semibold text-[#111827]">No split rules yet</p>
+          <p class="mt-1 text-xs text-[#9A9A9A]">
+            Add a fixed or percentage rule to automate salary distribution.
+          </p>
+        </div>
+
+        <div v-else class="mt-4 overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead>
+              <tr class="border-b border-[#F0F0F0] text-[11px] font-medium text-[#9A9A9A]">
+                <th class="pb-3 pr-4">Rule Name</th>
+                <th class="pb-3 pr-4">Destination</th>
+                <th class="pb-3 pr-4">Method</th>
+                <th class="pb-3 pr-4">Priority</th>
+                <th class="pb-3 pr-4">Date Created</th>
+                <th class="pb-3 pr-4">Allocated</th>
+                <th class="pb-3 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[#F5F5F5]">
+              <tr v-for="r in filteredRules" :key="r.id" class="hover:bg-[#FBFBFB]">
+                <td class="py-3.5 pr-4 font-semibold text-[#111827]">
+                  <span>{{ r.name }}</span>
+                  <span
+                    v-if="r.status === 'PAUSED'"
+                    class="ml-2 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-600"
+                  >
+                    Paused
+                  </span>
+                </td>
+                <td class="py-3.5 pr-4 text-[#5F5F5F]">
+                  {{ r.destinationLabel }}
+                  <span class="text-[#9A9A9A]">({{ r.destinationType.toLowerCase() }})</span>
+                </td>
+                <td class="py-3.5 pr-4 font-medium text-[#111827] tabular-nums">
+                  {{ formatMethod(r) }}
+                </td>
+                <td class="py-3.5 pr-4 text-[#7C7C7C]">#{{ r.priority }}</td>
+                <td class="py-3.5 pr-4 text-[#7C7C7C]">{{ formatDate(r.createdAt) }}</td>
+                <td class="py-3.5 pr-4 font-bold text-[#111827] tabular-nums">
+                  {{ formatNgn(computeRuleAmount(r)) }}
+                </td>
+                <td class="py-3.5 text-right">
+                  <div class="inline-flex items-center gap-1">
+                    <button
+                      type="button"
+                      class="rounded-lg p-1.5 text-[#7C7C7C] hover:bg-[#F5F5F5] hover:text-[#111827] cursor-pointer"
+                      :title="r.status === 'ACTIVE' ? 'Pause rule' : 'Resume rule'"
+                      @click="toggleRuleMutation.mutate(r)"
+                    >
+                      <Pause v-if="r.status === 'ACTIVE'" class="h-3.5 w-3.5" />
+                      <Play v-else class="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      class="rounded-lg p-1.5 text-[#9A9A9A] hover:bg-rose-50 hover:text-rose-500 cursor-pointer"
+                      title="Delete rule"
+                      @click="deleteRuleMutation.mutate(r.id)"
+                    >
+                      <Trash2 class="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <p class="mt-3 text-[11px] text-[#9A9A9A]">
+            Showing {{ filteredRules.length }} of {{ rules.length }} rules
+          </p>
+        </div>
+      </section>
+
+      <!-- Execution History -->
+      <section v-if="executions.length > 0" class="rounded-2xl border border-[#EBEBEB] bg-white p-5">
+        <h2 class="text-sm font-semibold text-[#111827]">Execution History</h2>
+        <div class="mt-4 space-y-3">
           <div
-            v-for="exec in executionsQuery.data.value.executions"
-            :key="exec.id"
-            class="rounded-xl border border-slate-200 p-4"
+            v-for="ex in executions"
+            :key="ex.id"
+            class="rounded-xl border border-[#F0F0F0] bg-[#FBFBFB] p-4"
           >
-            <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
               <div>
-                <p class="font-mono text-sm font-semibold text-slate-900">{{ exec.reference }}</p>
-                <p class="text-xs text-slate-500">
-                  {{ exec.triggerType }} · {{ new Date(exec.createdAt).toLocaleString() }}
-                </p>
+                <span class="font-semibold text-[#111827]">
+                  {{ ex.triggerType === "AUTOMATIC" ? "Automatic Pay-In Split" : "Manual Split Run" }}
+                </span>
+                <span class="ml-2 text-[#7C7C7C]">{{ formatDate(ex.createdAt) }}</span>
               </div>
               <div class="flex items-center gap-3">
-                <span class="text-sm font-semibold text-slate-900">
-                  {{ formatMinorUnits(exec.salaryAmountMinor) }}
+                <span class="font-semibold text-[#111827] tabular-nums">
+                  Allocated
+                  {{
+                    formatNgn(
+                      ex.totalAllocatedWalletsMinor + ex.totalTransferredBeneficiariesMinor
+                    )
+                  }}
+                  / {{ formatNgn(ex.salaryAmountMinor) }}
                 </span>
-                <span class="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700">
-                  {{ exec.status }}
+                <span
+                  :class="[
+                    'rounded-full px-2.5 py-0.5 text-[10px] font-semibold',
+                    ex.status === 'SUCCESSFUL'
+                      ? 'bg-emerald-50 text-[#34C759]'
+                      : ex.status === 'FAILED'
+                        ? 'bg-rose-50 text-rose-600'
+                        : 'bg-amber-50 text-amber-600',
+                  ]"
+                >
+                  {{ ex.status }}
                 </span>
               </div>
             </div>
 
-            <ul class="mt-3 divide-y divide-slate-100 border-t border-slate-100 pt-2">
-              <li
-                v-for="item in exec.items"
+            <div class="mt-3 divide-y divide-[#EFEFEF] text-xs">
+              <div
+                v-for="item in ex.items"
                 :key="item.id"
-                class="flex flex-wrap items-center justify-between gap-2 py-2 text-xs"
+                class="flex items-center justify-between py-2"
               >
-                <div>
-                  <span class="font-medium text-slate-800">{{ item.ruleName }}</span>
-                  <span class="ml-1.5 text-slate-500">→ {{ item.destinationLabel }}</span>
-                  <p v-if="item.skipOrFailureReason" class="text-rose-600">
-                    {{ item.skipOrFailureReason }}
-                  </p>
-                </div>
-                <div class="flex items-center gap-2">
-                  <span class="font-mono font-semibold text-slate-900">
-                    {{ formatMinorUnits(item.allocatedAmountMinor || item.requestedAmountMinor) }}
+                <span class="text-[#414141]">
+                  {{ item.destinationLabel }}
+                  <span v-if="item.skipOrFailureReason" class="ml-1 text-rose-500">
+                    ({{ item.skipOrFailureReason }})
                   </span>
-                  <span class="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium">
+                </span>
+                <div class="flex items-center gap-2.5">
+                  <span class="font-semibold text-[#111827] tabular-nums">
+                    {{ formatNgn(item.allocatedAmountMinor) }}
+                  </span>
+                  <span class="rounded-full bg-[#F2F2F2] px-2 py-0.5 text-[10px] text-[#5F5F5F]">
                     {{ item.status }}
                   </span>
                   <button
                     v-if="item.status === 'FAILED' && item.destinationType === 'BENEFICIARY'"
                     type="button"
-                    class="inline-flex items-center gap-1 rounded-md bg-sky-500 px-2 py-0.5 text-[11px] font-semibold text-white hover:bg-sky-600 cursor-pointer"
-                    @click="retryItemMutation.mutate(item.id)"
+                    class="inline-flex items-center gap-1 rounded-lg bg-[#EBF6FE] px-2 py-1 text-[10px] font-semibold text-[#1F6493] hover:bg-[#D6EDFD] cursor-pointer"
+                    @click="retryMutation.mutate(item.id)"
                   >
                     <RefreshCw class="h-3 w-3" />
-                    <span>Retry</span>
+                    Retry
                   </button>
                 </div>
-              </li>
-            </ul>
+              </div>
+            </div>
           </div>
         </div>
       </section>
+    </div>
+
+    <!-- Figma Create Split Rule Modal -->
+    <div
+      v-if="showCreateModal"
+      class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-[2px]"
+      @click.self="showCreateModal = false"
+    >
+      <div class="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+        <div class="flex items-start justify-between">
+          <div>
+            <h3 class="text-base font-semibold text-[#111827]">Create Split Rule</h3>
+            <p class="mt-0.5 text-xs text-[#7C7C7C]">
+              Configure automatic distribution of incoming salary deposits
+            </p>
+          </div>
+          <button
+            type="button"
+            class="rounded-lg p-1 text-[#7C7C7C] hover:bg-[#F5F5F5] cursor-pointer"
+            @click="showCreateModal = false"
+          >
+            <X class="h-4 w-4" />
+          </button>
+        </div>
+
+        <form class="mt-5 space-y-4" @submit.prevent="createRuleMutation.mutate()">
+          <div class="grid grid-cols-3 gap-3">
+            <div class="col-span-2">
+              <label class="block text-xs font-medium text-[#414141]">Rule Name *</label>
+              <input
+                v-model="ruleName"
+                type="text"
+                required
+                placeholder="e.g. Emergency Savings"
+                class="mt-1.5 w-full rounded-xl border border-[#E1E1E1] px-3 py-2 text-xs text-[#111827] placeholder-[#9A9A9A] focus:border-[#33A7F5] focus:outline-none"
+              />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-[#414141]">Priority</label>
+              <select
+                v-model.number="priority"
+                class="mt-1.5 w-full rounded-xl border border-[#E1E1E1] bg-white px-3 py-2 text-xs text-[#111827] focus:border-[#33A7F5] focus:outline-none"
+              >
+                <option v-for="p in 10" :key="p" :value="p">{{ p }}</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Destination Type radio cards (exact Figma) -->
+          <div>
+            <label class="block text-xs font-medium text-[#414141]">Destination Type *</label>
+            <div class="mt-1.5 grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                :class="[
+                  'flex items-center gap-2.5 rounded-xl border p-3 text-left transition-colors cursor-pointer',
+                  destinationType === 'WALLET'
+                    ? 'border-[#33A7F5] bg-[#EBF6FE]/50'
+                    : 'border-[#E6E6E6] hover:bg-[#FBFBFB]',
+                ]"
+                @click="
+                  destinationType = 'WALLET';
+                  destinationId = '';
+                "
+              >
+                <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#111827] text-white">
+                  <WalletIcon class="h-4 w-4" />
+                </span>
+                <div>
+                  <p class="text-xs font-semibold text-[#111827]">Move to Wallet</p>
+                  <p class="text-[10px] text-[#7C7C7C]">Internal savings</p>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                :class="[
+                  'flex items-center gap-2.5 rounded-xl border p-3 text-left transition-colors cursor-pointer',
+                  destinationType === 'BENEFICIARY'
+                    ? 'border-[#33A7F5] bg-[#EBF6FE]/50'
+                    : 'border-[#E6E6E6] hover:bg-[#FBFBFB]',
+                ]"
+                @click="
+                  destinationType = 'BENEFICIARY';
+                  destinationId = '';
+                "
+              >
+                <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#F5F5F5] text-[#414141]">
+                  <Send class="h-4 w-4" />
+                </span>
+                <div>
+                  <p class="text-xs font-semibold text-[#111827]">Send to Beneficiary</p>
+                  <p class="text-[10px] text-[#7C7C7C]">External payout</p>
+                </div>
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-[#414141]">
+              {{ destinationType === "WALLET" ? "Select Wallet *" : "Select Beneficiary *" }}
+            </label>
+            <select
+              v-model="destinationId"
+              required
+              class="mt-1.5 w-full rounded-xl border border-[#E1E1E1] bg-white px-3 py-2.5 text-xs text-[#111827] focus:border-[#33A7F5] focus:outline-none"
+            >
+              <option value="" disabled>Choose destination</option>
+              <template v-if="destinationType === 'WALLET'">
+                <option v-for="w in wallets" :key="w.id" :value="w.id">
+                  {{ w.name }} (current bal: {{ formatNgn(w.balanceMinor) }})
+                </option>
+              </template>
+              <template v-else>
+                <option v-for="b in beneficiaries" :key="b.id" :value="b.id">
+                  {{ b.accountName }} — {{ b.bankName }} ({{ b.accountNumberMasked }})
+                </option>
+              </template>
+            </select>
+          </div>
+
+          <!-- Allocation Method & Value -->
+          <div>
+            <label class="block text-xs font-medium text-[#414141]">Allocation Method &amp; Value *</label>
+            <div class="mt-1.5 inline-flex rounded-lg border border-[#EBEBEB] bg-[#F7F7F7] p-0.5 text-[11px]">
+              <button
+                type="button"
+                :class="[
+                  'rounded-md px-3 py-1 font-medium cursor-pointer',
+                  allocationMethod === 'FIXED'
+                    ? 'bg-white text-[#111827] shadow-xs'
+                    : 'text-[#7C7C7C]',
+                ]"
+                @click="allocationMethod = 'FIXED'"
+              >
+                Fix Amount (₦)
+              </button>
+              <button
+                type="button"
+                :class="[
+                  'rounded-md px-3 py-1 font-medium cursor-pointer',
+                  allocationMethod === 'PERCENTAGE'
+                    ? 'bg-white text-[#111827] shadow-xs'
+                    : 'text-[#7C7C7C]',
+                ]"
+                @click="allocationMethod = 'PERCENTAGE'"
+              >
+                Percentage (%)
+              </button>
+            </div>
+            <input
+              v-model="allocationInput"
+              type="number"
+              required
+              min="1"
+              :max="allocationMethod === 'PERCENTAGE' ? 100 : undefined"
+              step="any"
+              :placeholder="allocationMethod === 'FIXED' ? 'e.g. 50000' : 'e.g. 20'"
+              class="mt-2 w-full rounded-xl border border-[#E1E1E1] px-3.5 py-2.5 text-sm text-[#111827] placeholder-[#9A9A9A] focus:border-[#33A7F5] focus:outline-none"
+            />
+          </div>
+
+          <button
+            type="submit"
+            :disabled="createRuleMutation.isPending.value"
+            class="w-full rounded-xl bg-[#33A7F5] py-2.5 text-xs font-semibold text-white hover:bg-[#2986C4] disabled:opacity-60 cursor-pointer"
+          >
+            {{ createRuleMutation.isPending.value ? "Activating..." : "Activate Split Rule" }}
+          </button>
+        </form>
+      </div>
     </div>
   </AppShell>
 </template>

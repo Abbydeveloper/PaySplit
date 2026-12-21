@@ -1,24 +1,20 @@
 <script setup lang="ts">
-import {
-  BENEFICIARY_CATEGORIES,
-  WALLET_CATEGORIES,
-  formatMinorUnits,
-  type BeneficiaryCategory,
-  type WalletCategory,
-} from "@paysplit/shared";
+import { formatMinorUnits } from "@paysplit/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
 import {
-  ArrowRightLeft,
+  ArrowLeftRight,
   Building2,
   Check,
+  CheckCircle2,
   Copy,
   Plus,
-  Search,
   Trash2,
-  Users,
-  Wallet,
+  UserPlus,
+  Wallet as WalletIcon,
+  X,
 } from "lucide-vue-next";
-import { ref } from "vue";
+import { computed, ref } from "vue";
+import { RouterLink } from "vue-router";
 import AppShell from "@/components/AppShell.vue";
 import { accountsApi, type WalletDto } from "@/lib/accounts.api";
 import { ApiError } from "@/lib/api";
@@ -27,11 +23,28 @@ import { useAuthStore } from "@/stores/auth.store";
 const auth = useAuthStore();
 const queryClient = useQueryClient();
 
+const activeTab = ref<"WALLETS" | "BENEFICIARIES">("WALLETS");
 const copied = ref(false);
-const bannerError = ref<string | null>(null);
-const bannerSuccess = ref<string | null>(null);
+const errorBanner = ref("");
+const successBanner = ref("");
 
-// Queries
+// Modals
+const showWalletModal = ref(false);
+const showBeneficiaryModal = ref(false);
+const moveWalletTarget = ref<WalletDto | null>(null);
+const moveAmountNaira = ref("");
+
+// Wallet form
+const walletName = ref("");
+const walletTargetNaira = ref("");
+
+// Beneficiary form
+const selectedBankCode = ref("");
+const beneficiaryAccountNumber = ref("");
+const beneficiaryNickname = ref("");
+const resolvedAccountName = ref("");
+const resolvingAccount = ref(false);
+
 const salaryQuery = useQuery({
   queryKey: ["salary-account"],
   queryFn: () => accountsApi.getSalaryAccount(),
@@ -50,636 +63,679 @@ const beneficiariesQuery = useQuery({
 const banksQuery = useQuery({
   queryKey: ["banks"],
   queryFn: () => accountsApi.listBanks(),
-  retry: false,
 });
 
-// Provision salary account
+const salaryAccount = computed(() => salaryQuery.data.value?.salaryAccount ?? null);
+const wallets = computed(() => walletsQuery.data.value?.wallets ?? []);
+const beneficiaries = computed(() => beneficiariesQuery.data.value?.beneficiaries ?? []);
+const banks = computed(() => banksQuery.data.value?.banks ?? []);
+
+const totalWalletMinor = computed(() =>
+  wallets.value.reduce((acc, w) => acc + Number(w.balanceMinor), 0)
+);
+
+function formatNgn(minor: string | number) {
+  return formatMinorUnits(Number(minor), "NGN");
+}
+
+function progressPercent(w: WalletDto): number {
+  if (!w.targetAmountMinor || Number(w.targetAmountMinor) <= 0) return 0;
+  return Math.min(100, Math.round((Number(w.balanceMinor) / Number(w.targetAmountMinor)) * 100));
+}
+
+async function copyAccount() {
+  if (!salaryAccount.value) return;
+  await navigator.clipboard.writeText(salaryAccount.value.accountNumber);
+  copied.value = true;
+  setTimeout(() => (copied.value = false), 2000);
+}
+
 const provisionMutation = useMutation({
   mutationFn: () => accountsApi.provisionSalaryAccount(),
-  onSuccess: async () => {
-    bannerError.value = null;
-    bannerSuccess.value = "Dedicated salary collection account is now active.";
-    await queryClient.invalidateQueries({ queryKey: ["salary-account"] });
-    await queryClient.invalidateQueries({ queryKey: ["wallets"] });
+  onSuccess: () => {
+    errorBanner.value = "";
+    successBanner.value = "Dedicated salary account provisioned.";
+    void queryClient.invalidateQueries({ queryKey: ["salary-account"] });
   },
   onError: (err) => {
-    bannerError.value = err instanceof ApiError ? err.message : "Could not provision salary account.";
+    errorBanner.value = err instanceof ApiError ? err.message : "Could not provision account.";
   },
 });
-
-// New Wallet form
-const showWalletForm = ref(false);
-const walletName = ref("");
-const walletCategory = ref<WalletCategory>("SAVINGS");
-const walletTargetNaira = ref("");
-const walletDesc = ref("");
 
 const createWalletMutation = useMutation({
-  mutationFn: () =>
-    accountsApi.createWallet({
-      name: walletName.value,
-      category: walletCategory.value,
-      description: walletDesc.value || undefined,
-      targetAmountMinor: walletTargetNaira.value
-        ? Math.round(Number(walletTargetNaira.value) * 100)
-        : null,
-    }),
-  onSuccess: async () => {
-    bannerError.value = null;
-    bannerSuccess.value = `Wallet "${walletName.value}" created.`;
-    walletName.value = "";
-    walletTargetNaira.value = "";
-    walletDesc.value = "";
-    showWalletForm.value = false;
-    await queryClient.invalidateQueries({ queryKey: ["wallets"] });
-  },
-  onError: (err) => {
-    bannerError.value = err instanceof ApiError ? err.message : "Could not create wallet.";
-  },
-});
-
-// Move to Salary form
-const movingWallet = ref<WalletDto | null>(null);
-const moveAmountNaira = ref("");
-const moveNote = ref("");
-
-const moveToSalaryMutation = useMutation({
   mutationFn: () => {
-    if (!movingWallet.value) throw new Error("No wallet selected");
-    return accountsApi.moveWalletToSalary(movingWallet.value.id, {
-      amountMinor: Math.round(Number(moveAmountNaira.value) * 100),
-      note: moveNote.value || undefined,
+    const targetMinor =
+      walletTargetNaira.value.trim() !== ""
+        ? Math.round(Number(walletTargetNaira.value) * 100)
+        : undefined;
+    return accountsApi.createWallet({
+      name: walletName.value.trim(),
+      category: "SAVINGS",
+      targetAmountMinor: targetMinor && targetMinor > 0 ? targetMinor : undefined,
     });
   },
-  onSuccess: async () => {
-    bannerError.value = null;
-    bannerSuccess.value = "Funds moved to your Salary Account.";
-    movingWallet.value = null;
-    moveAmountNaira.value = "";
-    moveNote.value = "";
-    await queryClient.invalidateQueries({ queryKey: ["wallets"] });
-    await queryClient.invalidateQueries({ queryKey: ["salary-account"] });
+  onSuccess: () => {
+    walletName.value = "";
+    walletTargetNaira.value = "";
+    showWalletModal.value = false;
+    errorBanner.value = "";
+    successBanner.value = "Savings wallet created.";
+    void queryClient.invalidateQueries({ queryKey: ["wallets"] });
   },
   onError: (err) => {
-    bannerError.value = err instanceof ApiError ? err.message : "Could not move funds.";
+    errorBanner.value = err instanceof ApiError ? err.message : "Could not create wallet.";
   },
 });
 
 const archiveWalletMutation = useMutation({
   mutationFn: (id: string) => accountsApi.archiveWallet(id),
-  onSuccess: async () => {
-    bannerError.value = null;
-    await queryClient.invalidateQueries({ queryKey: ["wallets"] });
+  onSuccess: () => {
+    successBanner.value = "Wallet archived.";
+    void queryClient.invalidateQueries({ queryKey: ["wallets"] });
   },
   onError: (err) => {
-    bannerError.value = err instanceof ApiError ? err.message : "Could not archive wallet.";
+    errorBanner.value = err instanceof ApiError ? err.message : "Could not archive wallet.";
   },
 });
 
-// New Beneficiary form
-const showBeneficiaryForm = ref(false);
-const benName = ref("");
-const benCategory = ref<BeneficiaryCategory>("FAMILY");
-const benBankCode = ref("");
-const benBankName = ref("");
-const benAccountNumber = ref("");
-const benAccountName = ref("");
-const benNarration = ref("");
+const moveMutation = useMutation({
+  mutationFn: () => {
+    if (!moveWalletTarget.value) throw new Error("No wallet selected");
+    return accountsApi.moveWalletToSalary(moveWalletTarget.value.id, {
+      amountMinor: Math.round(Number(moveAmountNaira.value) * 100),
+    });
+  },
+  onSuccess: () => {
+    moveWalletTarget.value = null;
+    moveAmountNaira.value = "";
+    errorBanner.value = "";
+    successBanner.value = "Funds moved to your dedicated salary account.";
+    void queryClient.invalidateQueries({ queryKey: ["wallets"] });
+    void queryClient.invalidateQueries({ queryKey: ["salary-account"] });
+  },
+  onError: (err) => {
+    errorBanner.value = err instanceof ApiError ? err.message : "Could not move funds.";
+  },
+});
 
-function onBankSelect(event: Event) {
-  const code = (event.target as HTMLSelectElement).value;
-  benBankCode.value = code;
-  const found = banksQuery.data.value?.banks.find((b) => b.code === code);
-  benBankName.value = found?.name ?? "";
+async function handleResolveAccount() {
+  if (!selectedBankCode.value || beneficiaryAccountNumber.value.trim().length !== 10) return;
+  resolvingAccount.value = true;
+  resolvedAccountName.value = "";
+  errorBanner.value = "";
+  try {
+    const res = await accountsApi.resolveBankAccount({
+      bankCode: selectedBankCode.value,
+      accountNumber: beneficiaryAccountNumber.value.trim(),
+    });
+    resolvedAccountName.value = res.account.accountName;
+  } catch (err) {
+    errorBanner.value = err instanceof ApiError ? err.message : "Could not resolve account.";
+  } finally {
+    resolvingAccount.value = false;
+  }
 }
 
-const resolveMutation = useMutation({
-  mutationFn: () =>
-    accountsApi.resolveBankAccount({
-      accountNumber: benAccountNumber.value,
-      bankCode: benBankCode.value,
-    }),
-  onSuccess: (res) => {
-    bannerError.value = null;
-    benAccountName.value = res.account.accountName;
-  },
-  onError: (err) => {
-    bannerError.value = err instanceof ApiError ? err.message : "Account lookup failed.";
-  },
-});
-
 const createBeneficiaryMutation = useMutation({
-  mutationFn: () =>
-    accountsApi.createBeneficiary({
-      name: benName.value,
-      category: benCategory.value,
-      bankCode: benBankCode.value,
-      bankName: benBankName.value || benBankCode.value,
-      accountNumber: benAccountNumber.value,
-      accountName: benAccountName.value,
-      narration: benNarration.value || undefined,
-    }),
-  onSuccess: async () => {
-    bannerError.value = null;
-    bannerSuccess.value = `Beneficiary "${benName.value}" added.`;
-    benName.value = "";
-    benAccountNumber.value = "";
-    benAccountName.value = "";
-    benNarration.value = "";
-    showBeneficiaryForm.value = false;
-    await queryClient.invalidateQueries({ queryKey: ["beneficiaries"] });
+  mutationFn: () => {
+    const bank = banks.value.find((b) => b.code === selectedBankCode.value);
+    const resolvedName = resolvedAccountName.value || beneficiaryNickname.value.trim() || "Beneficiary";
+    return accountsApi.createBeneficiary({
+      name: beneficiaryNickname.value.trim() || resolvedName,
+      category: "FAMILY",
+      bankCode: selectedBankCode.value,
+      bankName: bank?.name ?? selectedBankCode.value,
+      accountNumber: beneficiaryAccountNumber.value.trim(),
+      accountName: resolvedName,
+      narration: beneficiaryNickname.value.trim() || undefined,
+    });
+  },
+  onSuccess: () => {
+    selectedBankCode.value = "";
+    beneficiaryAccountNumber.value = "";
+    beneficiaryNickname.value = "";
+    resolvedAccountName.value = "";
+    showBeneficiaryModal.value = false;
+    errorBanner.value = "";
+    successBanner.value = "Beneficiary added.";
+    void queryClient.invalidateQueries({ queryKey: ["beneficiaries"] });
   },
   onError: (err) => {
-    bannerError.value = err instanceof ApiError ? err.message : "Could not add beneficiary.";
+    errorBanner.value = err instanceof ApiError ? err.message : "Could not add beneficiary.";
   },
 });
 
 const archiveBeneficiaryMutation = useMutation({
   mutationFn: (id: string) => accountsApi.archiveBeneficiary(id),
-  onSuccess: async () => {
-    await queryClient.invalidateQueries({ queryKey: ["beneficiaries"] });
+  onSuccess: () => {
+    successBanner.value = "Beneficiary removed.";
+    void queryClient.invalidateQueries({ queryKey: ["beneficiaries"] });
   },
   onError: (err) => {
-    bannerError.value = err instanceof ApiError ? err.message : "Could not remove beneficiary.";
+    errorBanner.value = err instanceof ApiError ? err.message : "Could not remove beneficiary.";
   },
 });
 
-async function copyAccountNumber(num: string) {
-  await navigator.clipboard.writeText(num);
-  copied.value = true;
-  setTimeout(() => {
-    copied.value = false;
-  }, 2000);
-}
+const walletBadges = [
+  "bg-emerald-500",
+  "bg-[#FF9538]",
+  "bg-violet-500",
+  "bg-[#33A7F5]",
+  "bg-rose-500",
+];
 </script>
 
 <template>
   <AppShell>
     <div class="space-y-6">
+      <!-- Breadcrumb & Header (exact Figma) -->
+      <div class="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 class="text-xl font-semibold text-[#111827]">Destinations</h1>
+          <p class="mt-0.5 text-xs text-[#7C7C7C]">
+            <RouterLink to="/dashboard" class="text-[#33A7F5] hover:underline">Dashboard</RouterLink>
+            <span class="mx-1.5">/</span>
+            <span>Destinations</span>
+          </p>
+        </div>
+
+        <div class="flex items-center gap-2.5">
+          <button
+            type="button"
+            class="inline-flex items-center gap-1.5 rounded-xl border border-[#E1E1E1] bg-white px-4 py-2 text-xs font-semibold text-[#414141] hover:bg-[#F5F5F5] transition-colors cursor-pointer"
+            @click="showBeneficiaryModal = true"
+          >
+            <UserPlus class="h-3.5 w-3.5" />
+            <span>Add Beneficiary</span>
+          </button>
+          <button
+            type="button"
+            class="inline-flex items-center gap-1.5 rounded-xl bg-[#33A7F5] px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-[#2986C4] transition-colors cursor-pointer"
+            @click="showWalletModal = true"
+          >
+            <Plus class="h-3.5 w-3.5" />
+            <span>Create Wallet</span>
+          </button>
+        </div>
+      </div>
+
       <!-- Feedback banners -->
       <div
-        v-if="bannerError"
-        role="alert"
-        class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
+        v-if="errorBanner"
+        class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700"
       >
-        {{ bannerError }}
+        {{ errorBanner }}
       </div>
       <div
-        v-if="bannerSuccess"
-        class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700"
+        v-if="successBanner"
+        class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-700"
       >
-        {{ bannerSuccess }}
+        {{ successBanner }}
       </div>
 
-      <!-- Dedicated Salary Collection Account Hero -->
-      <section class="rounded-2xl bg-[#071B34] p-6 text-white shadow-sm">
-        <div class="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <p class="text-xs font-medium uppercase tracking-wider text-sky-300">
-              Dedicated Salary Collection Account
-            </p>
-            <p class="mt-2 text-3xl font-bold tracking-tight">
-              {{ formatMinorUnits(salaryQuery.data.value?.salaryAccount?.balanceMinor ?? 0) }}
-            </p>
-            <p class="mt-1 text-sm text-slate-300">
-              Receive your salary here — PaySplit automatically splits confirmed deposits based on
-              your rules.
-            </p>
-          </div>
-
-          <div
-            v-if="salaryQuery.data.value?.salaryAccount"
-            class="rounded-xl border border-white/15 bg-white/10 px-4 py-3 text-sm backdrop-blur"
-          >
-            <div class="flex items-center gap-2 text-xs text-sky-200">
-              <Building2 class="h-4 w-4" />
-              <span>{{ salaryQuery.data.value.salaryAccount.bankName }}</span>
+      <!-- Dedicated Salary Account + Summary KPIs -->
+      <section class="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <div class="rounded-2xl bg-[#F2F7FB] p-5 lg:col-span-2">
+          <div class="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <p class="text-xs font-medium text-[#5F5F5F]">Dedicated Salary Collection Account</p>
+              <p class="mt-1.5 text-3xl font-bold text-[#111827] tabular-nums">
+                {{ formatNgn(salaryAccount?.balanceMinor ?? "0") }}
+              </p>
+              <div v-if="salaryAccount" class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+                <span class="font-mono font-semibold text-[#111827]">
+                  {{ salaryAccount.accountNumber }}
+                </span>
+                <span class="text-[#5F5F5F]">{{ salaryAccount.bankName }}</span>
+                <span class="text-[#7C7C7C]">{{ salaryAccount.accountName }}</span>
+              </div>
+              <p v-else class="mt-2 text-xs text-[#7C7C7C]">
+                {{
+                  auth.isKycApproved
+                    ? "Provision your dedicated virtual account to receive salary deposits."
+                    : "Complete KYC verification to unlock your dedicated salary account."
+                }}
+              </p>
             </div>
-            <div class="mt-1 flex items-center gap-2">
-              <span class="font-mono text-lg font-bold tracking-wider">
-                {{ salaryQuery.data.value.salaryAccount.accountNumber }}
-              </span>
-              <button
-                type="button"
-                class="rounded-md bg-white/10 p-1.5 hover:bg-white/20 cursor-pointer"
-                aria-label="Copy account number"
-                @click="copyAccountNumber(salaryQuery.data.value.salaryAccount.accountNumber)"
-              >
-                <Check v-if="copied" class="h-4 w-4 text-emerald-300" />
-                <Copy v-else class="h-4 w-4 text-white" />
-              </button>
-            </div>
-            <p class="mt-0.5 text-xs text-slate-300">
-              {{ salaryQuery.data.value.salaryAccount.accountName }}
-            </p>
-          </div>
 
-          <div v-else class="flex flex-col items-end gap-2">
             <button
-              v-if="auth.isKycApproved"
+              v-if="salaryAccount"
+              type="button"
+              class="inline-flex items-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-xs font-semibold text-[#33A7F5] shadow-xs hover:bg-[#EBF6FE] cursor-pointer"
+              @click="copyAccount"
+            >
+              <Check v-if="copied" class="h-3.5 w-3.5 text-[#34C759]" />
+              <Copy v-else class="h-3.5 w-3.5" />
+              <span>{{ copied ? "Copied" : "Copy Account" }}</span>
+            </button>
+            <button
+              v-else-if="auth.isKycApproved"
               type="button"
               :disabled="provisionMutation.isPending.value"
-              class="rounded-xl bg-sky-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-sky-400 disabled:opacity-60 cursor-pointer"
+              class="inline-flex items-center gap-1.5 rounded-xl bg-[#33A7F5] px-4 py-2 text-xs font-semibold text-white hover:bg-[#2986C4] disabled:opacity-60 cursor-pointer"
               @click="provisionMutation.mutate()"
             >
-              {{
-                provisionMutation.isPending.value
-                  ? "Provisioning..."
-                  : "Provision Salary Account"
-              }}
+              {{ provisionMutation.isPending.value ? "Provisioning..." : "Provision Account" }}
             </button>
             <RouterLink
               v-else
               to="/onboarding/kyc"
-              class="rounded-xl bg-amber-400 px-4 py-2.5 text-sm font-semibold text-slate-950 hover:bg-amber-300"
+              class="inline-flex items-center gap-1.5 rounded-xl bg-[#33A7F5] px-4 py-2 text-xs font-semibold text-white hover:bg-[#2986C4]"
             >
-              Complete KYC to unlock account
+              Complete KYC
             </RouterLink>
+          </div>
+        </div>
+
+        <div class="rounded-2xl bg-[#F4F8FB] p-5 flex flex-col justify-between">
+          <p class="text-xs font-medium text-[#5F5F5F]">Total Saved Across Wallets</p>
+          <p class="mt-2 text-3xl font-bold text-[#111827] tabular-nums">
+            {{ formatNgn(totalWalletMinor) }}
+          </p>
+          <p class="mt-3 text-xs text-[#7C7C7C]">
+            {{ wallets.length }} active wallet{{ wallets.length === 1 ? "" : "s" }} ·
+            {{ beneficiaries.length }} beneficiar{{ beneficiaries.length === 1 ? "y" : "ies" }}
+          </p>
+        </div>
+      </section>
+
+      <!-- Tabs: Wallets | Beneficiaries -->
+      <div class="flex items-center justify-between border-b border-[#EBEBEB]">
+        <div class="flex items-center gap-6">
+          <button
+            type="button"
+            :class="[
+              'relative pb-3 text-sm font-medium transition-colors cursor-pointer',
+              activeTab === 'WALLETS'
+                ? 'font-semibold text-[#111827]'
+                : 'text-[#7C7C7C] hover:text-[#111827]',
+            ]"
+            @click="activeTab = 'WALLETS'"
+          >
+            Wallets ({{ wallets.length }})
+            <span
+              v-if="activeTab === 'WALLETS'"
+              class="absolute inset-x-0 bottom-0 h-[2.5px] rounded-t-full bg-[#33A7F5]"
+            />
+          </button>
+          <button
+            type="button"
+            :class="[
+              'relative pb-3 text-sm font-medium transition-colors cursor-pointer',
+              activeTab === 'BENEFICIARIES'
+                ? 'font-semibold text-[#111827]'
+                : 'text-[#7C7C7C] hover:text-[#111827]',
+            ]"
+            @click="activeTab = 'BENEFICIARIES'"
+          >
+            Beneficiaries ({{ beneficiaries.length }})
+            <span
+              v-if="activeTab === 'BENEFICIARIES'"
+              class="absolute inset-x-0 bottom-0 h-[2.5px] rounded-t-full bg-[#33A7F5]"
+            />
+          </button>
+        </div>
+      </div>
+
+      <!-- Wallets Grid (Figma striped Goal Progress Target cards) -->
+      <section v-if="activeTab === 'WALLETS'">
+        <div
+          v-if="wallets.length === 0"
+          class="rounded-2xl border border-[#EBEBEB] bg-white py-14 text-center"
+        >
+          <p class="text-sm font-semibold text-[#111827]">No wallets created yet</p>
+          <p class="mt-1 text-xs text-[#9A9A9A]">
+            Create a savings wallet to route part of your salary automatically.
+          </p>
+          <button
+            type="button"
+            class="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-[#33A7F5] px-4 py-2 text-xs font-semibold text-white hover:bg-[#2986C4] cursor-pointer"
+            @click="showWalletModal = true"
+          >
+            <Plus class="h-3.5 w-3.5" />
+            <span>Create Wallet</span>
+          </button>
+        </div>
+
+        <div v-else class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+          <div
+            v-for="(w, idx) in wallets"
+            :key="w.id"
+            class="flex flex-col justify-between rounded-2xl border border-[#EBEBEB] bg-white p-5 transition-shadow hover:shadow-sm"
+          >
+            <div>
+              <div class="flex items-start justify-between gap-3">
+                <div class="flex items-center gap-3">
+                  <span
+                    :class="[
+                      'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white',
+                      walletBadges[idx % walletBadges.length],
+                    ]"
+                  >
+                    <WalletIcon class="h-5 w-5" />
+                  </span>
+                  <div>
+                    <h3 class="text-sm font-semibold text-[#111827]">{{ w.name }}</h3>
+                    <p class="text-[11px] text-[#7C7C7C]">Savings Wallet</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  class="rounded-lg p-1.5 text-[#9A9A9A] hover:bg-rose-50 hover:text-rose-500 cursor-pointer"
+                  title="Archive wallet"
+                  @click="archiveWalletMutation.mutate(w.id)"
+                >
+                  <Trash2 class="h-4 w-4" />
+                </button>
+              </div>
+
+              <p class="mt-4 text-2xl font-bold text-[#111827] tabular-nums">
+                {{ formatNgn(w.balanceMinor) }}
+              </p>
+
+              <!-- Figma Goal Progress Target with striped dark bar -->
+              <div v-if="w.targetAmountMinor" class="mt-4 rounded-xl bg-[#F4F8FB] p-3">
+                <div class="flex items-center justify-between text-[11px]">
+                  <span class="text-[#5F5F5F]">Target: {{ formatNgn(w.targetAmountMinor) }}</span>
+                  <span class="font-semibold text-[#111827]">{{ progressPercent(w) }}%</span>
+                </div>
+                <div class="relative mt-2 h-2.5 w-full overflow-hidden rounded-full bg-[#E5E7EB]">
+                  <div
+                    class="ps-striped-progress h-full rounded-full transition-all"
+                    :style="{ width: `${progressPercent(w)}%` }"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div class="mt-4 flex items-center gap-2 border-t border-[#F2F2F2] pt-3">
+              <button
+                type="button"
+                :disabled="Number(w.balanceMinor) <= 0"
+                class="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#33A7F5] px-3 py-2 text-xs font-semibold text-white hover:bg-[#2986C4] disabled:opacity-40 cursor-pointer"
+                @click="moveWalletTarget = w"
+              >
+                <ArrowLeftRight class="h-3.5 w-3.5" />
+                <span>Move</span>
+              </button>
+              <RouterLink
+                to="/splits"
+                class="inline-flex items-center justify-center rounded-xl border border-[#D6EDFD] px-3 py-2 text-xs font-semibold text-[#33A7F5] hover:bg-[#EBF6FE]"
+              >
+                Split Rule
+              </RouterLink>
+            </div>
           </div>
         </div>
       </section>
 
-      <!-- Savings Wallets Section -->
-      <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 class="text-lg font-semibold text-slate-900">Savings Wallets</h2>
-            <p class="text-sm text-slate-500">
-              Total saved:
-              <span class="font-semibold text-slate-900">
-                {{ formatMinorUnits(walletsQuery.data.value?.totalWalletBalanceMinor ?? 0) }}
-              </span>
-            </p>
-          </div>
+      <!-- Beneficiaries Table -->
+      <section v-else class="rounded-2xl border border-[#EBEBEB] bg-white p-5">
+        <div v-if="beneficiaries.length === 0" class="py-12 text-center">
+          <p class="text-sm font-semibold text-[#111827]">No beneficiaries yet</p>
+          <p class="mt-1 text-xs text-[#9A9A9A]">
+            Add external bank recipients to disburse part of your salary automatically.
+          </p>
           <button
             type="button"
-            class="inline-flex items-center gap-1.5 rounded-xl bg-sky-500 px-3.5 py-2 text-sm font-semibold text-white hover:bg-sky-600 cursor-pointer"
-            @click="showWalletForm = !showWalletForm"
+            class="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-[#33A7F5] px-4 py-2 text-xs font-semibold text-white hover:bg-[#2986C4] cursor-pointer"
+            @click="showBeneficiaryModal = true"
           >
-            <Plus class="h-4 w-4" />
-            <span>New Wallet</span>
+            <UserPlus class="h-3.5 w-3.5" />
+            <span>Add Beneficiary</span>
           </button>
         </div>
 
-        <!-- Create Wallet Form -->
-        <form
-          v-if="showWalletForm"
-          class="mt-4 grid gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-2"
-          @submit.prevent="createWalletMutation.mutate()"
-        >
+        <div v-else class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead>
+              <tr class="border-b border-[#F0F0F0] text-[11px] font-medium text-[#9A9A9A]">
+                <th class="pb-3 pr-4">Recipient</th>
+                <th class="pb-3 pr-4">Bank</th>
+                <th class="pb-3 pr-4">Account Number</th>
+                <th class="pb-3 pr-4">Nickname</th>
+                <th class="pb-3 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[#F5F5F5]">
+              <tr v-for="b in beneficiaries" :key="b.id" class="hover:bg-[#FBFBFB]">
+                <td class="py-3.5 pr-4 font-semibold text-[#111827]">{{ b.accountName }}</td>
+                <td class="py-3.5 pr-4 text-[#5F5F5F]">
+                  <span class="inline-flex items-center gap-1.5">
+                    <Building2 class="h-3.5 w-3.5 text-[#9A9A9A]" />
+                    {{ b.bankName }}
+                  </span>
+                </td>
+                <td class="py-3.5 pr-4 font-mono text-[#5F5F5F]">{{ b.accountNumberMasked }}</td>
+                <td class="py-3.5 pr-4 text-[#7C7C7C]">{{ b.name || "—" }}</td>
+                <td class="py-3.5 text-right">
+                  <button
+                    type="button"
+                    class="rounded-lg p-1.5 text-[#9A9A9A] hover:bg-rose-50 hover:text-rose-500 cursor-pointer"
+                    title="Remove beneficiary"
+                    @click="archiveBeneficiaryMutation.mutate(b.id)"
+                  >
+                    <Trash2 class="h-4 w-4" />
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <!-- Create Wallet Modal (exact Figma modal style) -->
+    <div
+      v-if="showWalletModal"
+      class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-[2px]"
+      @click.self="showWalletModal = false"
+    >
+      <div class="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+        <div class="flex items-center justify-between">
+          <h3 class="text-base font-semibold text-[#111827]">Create New Wallet</h3>
+          <button
+            type="button"
+            class="rounded-lg p-1 text-[#7C7C7C] hover:bg-[#F5F5F5] cursor-pointer"
+            @click="showWalletModal = false"
+          >
+            <X class="h-4 w-4" />
+          </button>
+        </div>
+
+        <form class="mt-5 space-y-4" @submit.prevent="createWalletMutation.mutate()">
           <div>
-            <label class="block text-xs font-medium text-slate-700">Wallet Name</label>
+            <label class="block text-xs font-medium text-[#414141]">Wallet Name *</label>
             <input
               v-model="walletName"
+              type="text"
               required
-              placeholder="e.g. Emergency Fund"
-              class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+              placeholder="e.g. Emergency Buffer"
+              class="mt-1.5 w-full rounded-xl border border-[#E1E1E1] px-3.5 py-2.5 text-sm text-[#111827] placeholder-[#9A9A9A] focus:border-[#33A7F5] focus:outline-none"
             />
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-700">Category</label>
-            <select
-              v-model="walletCategory"
-              class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-            >
-              <option v-for="cat in WALLET_CATEGORIES" :key="cat" :value="cat">
-                {{ cat }}
-              </option>
-            </select>
-          </div>
-          <div>
-            <label class="block text-xs font-medium text-slate-700">
-              Savings Target (NGN, optional)
+            <label class="block text-xs font-medium text-[#414141]">
+              Target Savings Goal (₦, optional)
             </label>
             <input
               v-model="walletTargetNaira"
               type="number"
-              min="1"
-              step="any"
-              placeholder="e.g. 500000"
-              class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+              min="0"
+              step="100"
+              placeholder="e.g. 2500000"
+              class="mt-1.5 w-full rounded-xl border border-[#E1E1E1] px-3.5 py-2.5 text-sm text-[#111827] placeholder-[#9A9A9A] focus:border-[#33A7F5] focus:outline-none"
             />
           </div>
-          <div>
-            <label class="block text-xs font-medium text-slate-700">Description (optional)</label>
-            <input
-              v-model="walletDesc"
-              placeholder="6 months of living expenses"
-              class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-            />
-          </div>
-          <div class="sm:col-span-2 flex justify-end gap-2">
+          <div class="flex items-center gap-3 pt-2">
             <button
               type="button"
-              class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-100 cursor-pointer"
-              @click="showWalletForm = false"
+              class="flex-1 rounded-xl border border-[#E1E1E1] py-2.5 text-xs font-semibold text-[#414141] hover:bg-[#F5F5F5] cursor-pointer"
+              @click="showWalletModal = false"
             >
               Cancel
             </button>
             <button
               type="submit"
               :disabled="createWalletMutation.isPending.value"
-              class="rounded-lg bg-sky-500 px-4 py-1.5 text-sm font-semibold text-white hover:bg-sky-600 disabled:opacity-60 cursor-pointer"
+              class="flex-1 rounded-xl bg-[#33A7F5] py-2.5 text-xs font-semibold text-white hover:bg-[#2986C4] disabled:opacity-60 cursor-pointer"
             >
               {{ createWalletMutation.isPending.value ? "Creating..." : "Create Wallet" }}
             </button>
           </div>
         </form>
+      </div>
+    </div>
 
-        <!-- Wallets Grid -->
-        <div
-          v-if="!walletsQuery.data.value?.wallets.length"
-          class="mt-6 rounded-xl border border-dashed border-slate-200 p-8 text-center"
-        >
-          <Wallet class="mx-auto h-8 w-8 text-slate-400" />
-          <p class="mt-2 text-sm font-medium text-slate-700">No savings wallets yet</p>
-          <p class="mt-1 text-xs text-slate-500">
-            Create wallets for Rent, Emergency, Education, or Savings, then attach split rules.
-          </p>
-        </div>
-
-        <div v-else class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <div
-            v-for="w in walletsQuery.data.value.wallets"
-            :key="w.id"
-            class="flex flex-col justify-between rounded-xl border border-slate-200 p-4"
-          >
-            <div>
-              <div class="flex items-start justify-between gap-2">
-                <div>
-                  <span
-                    class="inline-block rounded-full bg-sky-50 px-2.5 py-0.5 text-[11px] font-semibold text-sky-700"
-                  >
-                    {{ w.category }}
-                  </span>
-                  <h3 class="mt-1.5 text-base font-semibold text-slate-900">{{ w.name }}</h3>
-                </div>
-                <button
-                  type="button"
-                  title="Archive wallet"
-                  class="rounded-lg p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
-                  @click="archiveWalletMutation.mutate(w.id)"
-                >
-                  <Trash2 class="h-4 w-4" />
-                </button>
-              </div>
-              <p class="mt-3 text-2xl font-bold text-slate-900">
-                {{ formatMinorUnits(w.balanceMinor) }}
-              </p>
-
-              <div v-if="w.targetAmountMinor" class="mt-3">
-                <div class="flex justify-between text-xs text-slate-500">
-                  <span>Target: {{ formatMinorUnits(w.targetAmountMinor) }}</span>
-                  <span>{{ w.progressPercent ?? 0 }}%</span>
-                </div>
-                <div class="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
-                  <div
-                    class="h-full rounded-full bg-sky-500 transition-all"
-                    :style="{ width: `${w.progressPercent ?? 0}%` }"
-                  />
-                </div>
-              </div>
-            </div>
-
-            <div class="mt-4 flex items-center justify-between border-t border-slate-100 pt-3">
-              <span class="text-xs text-slate-500">
-                {{ w.hasSplitRule ? `Rule: ${w.splitRuleStatus}` : "No split rule" }}
-              </span>
-              <button
-                type="button"
-                :disabled="w.balanceMinor <= 0 || !auth.isKycApproved"
-                class="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
-                @click="movingWallet = w"
-              >
-                <ArrowRightLeft class="h-3.5 w-3.5" />
-                <span>Move to Salary</span>
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <!-- Move to Salary inline panel -->
-        <form
-          v-if="movingWallet"
-          class="mt-4 rounded-xl border border-sky-200 bg-sky-50/50 p-4"
-          @submit.prevent="moveToSalaryMutation.mutate()"
-        >
-          <p class="text-sm font-semibold text-slate-900">
-            Move funds from {{ movingWallet.name }} to Salary Account
-          </p>
-          <p class="text-xs text-slate-600">
-            Available: {{ formatMinorUnits(movingWallet.balanceMinor) }}
-          </p>
-          <div class="mt-3 grid gap-3 sm:grid-cols-2">
-            <input
-              v-model="moveAmountNaira"
-              type="number"
-              min="1"
-              step="any"
-              required
-              placeholder="Amount in NGN"
-              class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-            />
-            <input
-              v-model="moveNote"
-              placeholder="Optional note"
-              class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-            />
-          </div>
-          <div class="mt-3 flex justify-end gap-2">
-            <button
-              type="button"
-              class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-700 cursor-pointer"
-              @click="movingWallet = null"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              :disabled="moveToSalaryMutation.isPending.value"
-              class="rounded-lg bg-sky-500 px-4 py-1.5 text-sm font-semibold text-white hover:bg-sky-600 cursor-pointer"
-            >
-              {{ moveToSalaryMutation.isPending.value ? "Moving..." : "Confirm Move" }}
-            </button>
-          </div>
-        </form>
-      </section>
-
-      <!-- Beneficiaries Section -->
-      <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 class="text-lg font-semibold text-slate-900">Beneficiaries</h2>
-            <p class="text-sm text-slate-500">
-              People and external bank accounts that receive automated salary transfers.
-            </p>
-          </div>
+    <!-- Add Recipient / Beneficiary Modal (exact Figma modal) -->
+    <div
+      v-if="showBeneficiaryModal"
+      class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-[2px]"
+      @click.self="showBeneficiaryModal = false"
+    >
+      <div class="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+        <div class="flex items-center justify-between">
+          <h3 class="text-base font-semibold text-[#111827]">Add Recipient / Beneficiary</h3>
           <button
             type="button"
-            class="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-sm font-semibold text-white hover:bg-slate-800 cursor-pointer"
-            @click="showBeneficiaryForm = !showBeneficiaryForm"
+            class="rounded-lg p-1 text-[#7C7C7C] hover:bg-[#F5F5F5] cursor-pointer"
+            @click="showBeneficiaryModal = false"
           >
-            <Plus class="h-4 w-4" />
-            <span>Add Beneficiary</span>
+            <X class="h-4 w-4" />
           </button>
         </div>
 
-        <form
-          v-if="showBeneficiaryForm"
-          class="mt-4 grid gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-2"
-          @submit.prevent="createBeneficiaryMutation.mutate()"
-        >
+        <form class="mt-5 space-y-4" @submit.prevent="createBeneficiaryMutation.mutate()">
           <div>
-            <label class="block text-xs font-medium text-slate-700">Nickname / Label</label>
-            <input
-              v-model="benName"
-              required
-              placeholder="e.g. Mum, Landlord"
-              class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-            />
-          </div>
-          <div>
-            <label class="block text-xs font-medium text-slate-700">Category</label>
+            <label class="block text-xs font-medium text-[#414141]">Bank Name *</label>
             <select
-              v-model="benCategory"
-              class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+              v-model="selectedBankCode"
+              required
+              class="mt-1.5 w-full rounded-xl border border-[#E1E1E1] bg-white px-3.5 py-2.5 text-sm text-[#111827] focus:border-[#33A7F5] focus:outline-none"
             >
-              <option v-for="cat in BENEFICIARY_CATEGORIES" :key="cat" :value="cat">
-                {{ cat }}
+              <option value="" disabled>Select a bank</option>
+              <option v-for="bank in banks" :key="bank.code" :value="bank.code">
+                {{ bank.name }}
               </option>
             </select>
           </div>
+
           <div>
-            <label class="block text-xs font-medium text-slate-700">Bank</label>
-            <select
-              v-if="banksQuery.data.value?.banks.length"
-              :value="benBankCode"
-              required
-              class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-              @change="onBankSelect"
-            >
-              <option value="" disabled>Select bank</option>
-              <option v-for="b in banksQuery.data.value.banks" :key="b.code" :value="b.code">
-                {{ b.name }}
-              </option>
-            </select>
-            <div v-else class="mt-1 grid grid-cols-2 gap-2">
+            <label class="block text-xs font-medium text-[#414141]">
+              Account Number (10 Digits) *
+            </label>
+            <div class="mt-1.5 flex gap-2">
               <input
-                v-model="benBankName"
-                required
-                placeholder="Bank name (e.g. GTBank)"
-                class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-              />
-              <input
-                v-model="benBankCode"
-                required
-                placeholder="Bank code (e.g. 058)"
-                class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-              />
-            </div>
-          </div>
-          <div>
-            <label class="block text-xs font-medium text-slate-700">Account Number (10 digits)</label>
-            <div class="mt-1 flex gap-2">
-              <input
-                v-model="benAccountNumber"
-                required
+                v-model="beneficiaryAccountNumber"
+                type="text"
                 maxlength="10"
-                pattern="\d{10}"
-                placeholder="0123456789"
-                class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm"
+                required
+                placeholder="e.g. 0123456789"
+                class="flex-1 rounded-xl border border-[#E1E1E1] px-3.5 py-2.5 text-sm font-mono text-[#111827] placeholder-[#9A9A9A] focus:border-[#33A7F5] focus:outline-none"
               />
               <button
                 type="button"
-                :disabled="!benBankCode || benAccountNumber.length !== 10 || resolveMutation.isPending.value"
-                class="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-40 cursor-pointer"
-                @click="resolveMutation.mutate()"
+                :disabled="resolvingAccount || !selectedBankCode || beneficiaryAccountNumber.length !== 10"
+                class="rounded-xl border border-[#D6EDFD] bg-[#EBF6FE] px-3.5 text-xs font-semibold text-[#1F6493] hover:bg-[#D6EDFD] disabled:opacity-50 cursor-pointer"
+                @click="handleResolveAccount"
               >
-                <Search class="h-3.5 w-3.5" />
-                <span>Verify</span>
+                {{ resolvingAccount ? "..." : "Verify" }}
               </button>
             </div>
+            <p
+              v-if="resolvedAccountName"
+              class="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-[#34C759]"
+            >
+              <CheckCircle2 class="h-3.5 w-3.5" />
+              {{ resolvedAccountName }}
+            </p>
           </div>
+
           <div>
-            <label class="block text-xs font-medium text-slate-700">Account Holder Name</label>
+            <label class="block text-xs font-medium text-[#414141]">
+              Nickname / Reference Note (optional)
+            </label>
             <input
-              v-model="benAccountName"
-              required
-              placeholder="Verified account name"
-              class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+              v-model="beneficiaryNickname"
+              type="text"
+              placeholder="e.g. Mother's Allowance"
+              class="mt-1.5 w-full rounded-xl border border-[#E1E1E1] px-3.5 py-2.5 text-sm text-[#111827] placeholder-[#9A9A9A] focus:border-[#33A7F5] focus:outline-none"
             />
           </div>
-          <div>
-            <label class="block text-xs font-medium text-slate-700">Default Narration (optional)</label>
-            <input
-              v-model="benNarration"
-              placeholder="Monthly family support"
-              class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-            />
-          </div>
-          <div class="sm:col-span-2 flex justify-end gap-2">
+
+          <div class="flex items-center gap-3 pt-2">
             <button
               type="button"
-              class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-700 cursor-pointer"
-              @click="showBeneficiaryForm = false"
+              class="flex-1 rounded-xl border border-[#E1E1E1] py-2.5 text-xs font-semibold text-[#414141] hover:bg-[#F5F5F5] cursor-pointer"
+              @click="showBeneficiaryModal = false"
             >
               Cancel
             </button>
             <button
               type="submit"
               :disabled="createBeneficiaryMutation.isPending.value"
-              class="rounded-lg bg-slate-900 px-4 py-1.5 text-sm font-semibold text-white hover:bg-slate-800 cursor-pointer"
+              class="flex-1 rounded-xl bg-[#33A7F5] py-2.5 text-xs font-semibold text-white hover:bg-[#2986C4] disabled:opacity-60 cursor-pointer"
             >
-              {{ createBeneficiaryMutation.isPending.value ? "Saving..." : "Save Beneficiary" }}
+              {{ createBeneficiaryMutation.isPending.value ? "Saving..." : "Save Recipient" }}
             </button>
           </div>
         </form>
+      </div>
+    </div>
 
-        <div
-          v-if="!beneficiariesQuery.data.value?.beneficiaries.length"
-          class="mt-6 rounded-xl border border-dashed border-slate-200 p-8 text-center"
-        >
-          <Users class="mx-auto h-8 w-8 text-slate-400" />
-          <p class="mt-2 text-sm font-medium text-slate-700">No beneficiaries added yet</p>
-          <p class="mt-1 text-xs text-slate-500">
-            Add family members, landlords, or personal bank accounts to include them in your split
-            rules.
-          </p>
-        </div>
-
-        <ul v-else class="mt-4 divide-y divide-slate-100">
-          <li
-            v-for="b in beneficiariesQuery.data.value.beneficiaries"
-            :key="b.id"
-            class="flex flex-wrap items-center justify-between gap-3 py-3.5"
+    <!-- Move Wallet Funds to Salary Modal -->
+    <div
+      v-if="moveWalletTarget"
+      class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-[2px]"
+      @click.self="moveWalletTarget = null"
+    >
+      <div class="w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl">
+        <div class="flex items-center justify-between">
+          <h3 class="text-base font-semibold text-[#111827]">Move to Salary Account</h3>
+          <button
+            type="button"
+            class="rounded-lg p-1 text-[#7C7C7C] hover:bg-[#F5F5F5] cursor-pointer"
+            @click="moveWalletTarget = null"
           >
-            <div>
-              <div class="flex items-center gap-2">
-                <p class="text-sm font-semibold text-slate-900">{{ b.name }}</p>
-                <span class="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
-                  {{ b.category }}
-                </span>
-              </div>
-              <p class="mt-0.5 text-xs text-slate-500">
-                {{ b.accountName }} · {{ b.bankName }} ({{ b.accountNumberMasked }})
-              </p>
-            </div>
-            <div class="flex items-center gap-3">
-              <span class="text-xs text-slate-500">
-                {{ b.hasSplitRule ? `Rule: ${b.splitRuleStatus}` : "No split rule" }}
-              </span>
-              <button
-                type="button"
-                title="Remove beneficiary"
-                class="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
-                @click="archiveBeneficiaryMutation.mutate(b.id)"
-              >
-                <Trash2 class="h-4 w-4" />
-              </button>
-            </div>
-          </li>
-        </ul>
-      </section>
+            <X class="h-4 w-4" />
+          </button>
+        </div>
+        <p class="mt-1 text-xs text-[#7C7C7C]">
+          Available in <strong>{{ moveWalletTarget.name }}</strong>:
+          {{ formatNgn(moveWalletTarget.balanceMinor) }}
+        </p>
+
+        <form class="mt-4 space-y-4" @submit.prevent="moveMutation.mutate()">
+          <div>
+            <label class="block text-xs font-medium text-[#414141]">Amount (₦)</label>
+            <input
+              v-model="moveAmountNaira"
+              type="number"
+              min="1"
+              step="1"
+              required
+              placeholder="e.g. 50000"
+              class="mt-1.5 w-full rounded-xl border border-[#E1E1E1] px-3.5 py-2.5 text-sm text-[#111827] focus:border-[#33A7F5] focus:outline-none"
+            />
+          </div>
+          <div class="flex items-center gap-3">
+            <button
+              type="button"
+              class="flex-1 rounded-xl border border-[#E1E1E1] py-2.5 text-xs font-semibold text-[#414141] hover:bg-[#F5F5F5] cursor-pointer"
+              @click="moveWalletTarget = null"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              :disabled="moveMutation.isPending.value"
+              class="flex-1 rounded-xl bg-[#33A7F5] py-2.5 text-xs font-semibold text-white hover:bg-[#2986C4] disabled:opacity-60 cursor-pointer"
+            >
+              {{ moveMutation.isPending.value ? "Moving..." : "Move Funds" }}
+            </button>
+          </div>
+        </form>
+      </div>
     </div>
   </AppShell>
 </template>

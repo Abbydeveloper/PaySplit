@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from "vue-router";
 import { useAuthStore } from "@/stores/auth.store";
 import AdminDashboardView from "@/views/AdminDashboardView.vue";
+import AnalyticsView from "@/views/AnalyticsView.vue";
 import DashboardView from "@/views/DashboardView.vue";
 import HomeView from "@/views/HomeView.vue";
 import NotificationsView from "@/views/NotificationsView.vue";
@@ -56,6 +57,12 @@ export const router = createRouter({
       path: "/transactions",
       name: "transactions",
       component: TransactionsView,
+      meta: { requiresAuth: true, requiresEmailVerified: true },
+    },
+    {
+      path: "/analytics",
+      name: "analytics",
+      component: AnalyticsView,
       meta: { requiresAuth: true, requiresEmailVerified: true },
     },
     {
