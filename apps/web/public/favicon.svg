@@ -1,9 +1,19 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
-  <circle cx="32" cy="32" r="30" fill="#33A7F5" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">
+  <defs>
+    <mask id="ps-favicon-split">
+      <rect width="48" height="48" fill="white" />
+      <path d="M11 37L37 11" stroke="black" stroke-width="3.6" />
+    </mask>
+  </defs>
   <path
-    d="M19 45L45 19"
-    stroke="#FFFFFF"
-    stroke-width="7.5"
+    d="M7.5 40.5L13 35M35 13L40.5 7.5"
+    stroke="#33A7F5"
+    stroke-width="3.6"
     stroke-linecap="round"
+  />
+  <path
+    d="M17.5 7H30.5Q33 7 34.8 8.8L39.2 13.2Q41 15 41 17.5V30.5Q41 33 39.2 34.8L34.8 39.2Q33 41 30.5 41H17.5Q15 41 13.2 39.2L8.8 34.8Q7 33 7 30.5V17.5Q7 15 8.8 13.2L13.2 8.8Q15 7 17.5 7Z"
+    fill="#33A7F5"
+    mask="url(#ps-favicon-split)"
   />
 </svg>
