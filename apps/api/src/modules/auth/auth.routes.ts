@@ -16,6 +16,7 @@ import {
   registerSchema,
   resendVerificationSchema,
   resetPasswordSchema,
+  setPasswordSchema,
   updateProfileSchema,
   verifyEmailSchema,
 } from "./auth.schemas.js";
@@ -28,6 +29,7 @@ import {
   requestPasswordReset,
   resendVerificationEmail,
   resetUserPassword,
+  setInitialPassword,
   updateUserProfile,
   verifyUserEmail,
 } from "./auth.service.js";
@@ -49,10 +51,22 @@ authRouter.post("/register", authRateLimiter, async (req, res) => {
 });
 
 authRouter.post("/verify-email", authRateLimiter, async (req, res) => {
-  const { token } = verifyEmailSchema.parse(req.body);
-  const result = await verifyUserEmail(token, getRequestMeta(req));
+  const { token, email } = verifyEmailSchema.parse(req.body);
+  const result = await verifyUserEmail(token, getRequestMeta(req), email);
   res.status(200).json(result);
 });
+
+authRouter.post(
+  "/set-password",
+  authRateLimiter,
+  requireAuth,
+  requireEmailVerified,
+  async (req: AuthenticatedRequest, res) => {
+    const { password } = setPasswordSchema.parse(req.body);
+    const result = await setInitialPassword(req.user!.id, password, getRequestMeta(req));
+    res.status(200).json(result);
+  }
+);
 
 authRouter.post("/resend-verification", authRateLimiter, async (req, res) => {
   const { email } = resendVerificationSchema.parse(req.body);

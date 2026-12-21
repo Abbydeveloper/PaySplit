@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import type { User } from "@prisma/client";
 import { getEmailProvider } from "../../adapters/email/index.js";
 import {
@@ -39,6 +40,7 @@ export function toPublicUser(user: User) {
     lastName: user.lastName,
     email: user.email,
     emailVerified: user.emailVerifiedAt !== null,
+    hasPassword: user.passwordHash.length > 0,
     countryCode: user.countryCode,
     phoneNumber: user.phoneNumber,
     expectedSalaryDay: user.expectedSalaryDay,
@@ -49,8 +51,8 @@ export function toPublicUser(user: User) {
 }
 
 async function sendVerificationEmailForUser(user: User): Promise<void> {
-  const rawToken = generateRandomToken(32);
-  const tokenHash = sha256(rawToken);
+  const code = crypto.randomInt(100000, 1000000).toString();
+  const tokenHash = sha256(`${user.email.toLowerCase()}:${code}`);
   const expiresAt = new Date(Date.now() + EMAIL_TOKEN_TTL_MS);
 
   await prisma.emailVerificationToken.create({
@@ -61,8 +63,8 @@ async function sendVerificationEmailForUser(user: User): Promise<void> {
     },
   });
 
-  const verifyUrl = `${getEnv().APP_URL}/verify-email?token=${rawToken}`;
-  const template = buildVerificationEmail(user.firstName, verifyUrl);
+  const verifyUrl = `${getEnv().APP_URL}/verify-email?token=${code}&email=${encodeURIComponent(user.email)}`;
+  const template = buildVerificationEmail(user.firstName, verifyUrl, code);
 
   try {
     await getEmailProvider().send({
@@ -111,7 +113,7 @@ export async function registerUser(input: RegisterInput, meta: RequestMeta) {
     throw new AppError(409, "EMAIL_ALREADY_REGISTERED", "An account with this email already exists.");
   }
 
-  const passwordHash = await hashPassword(input.password);
+  const passwordHash = input.password ? await hashPassword(input.password) : "";
   const user = await prisma.user.create({
     data: {
       firstName: input.firstName,
@@ -138,15 +140,18 @@ export async function registerUser(input: RegisterInput, meta: RequestMeta) {
   return { user: toPublicUser(user), ...tokens };
 }
 
-export async function verifyUserEmail(rawToken: string, meta: RequestMeta) {
-  const tokenHash = sha256(rawToken);
-  const record = await prisma.emailVerificationToken.findUnique({
-    where: { tokenHash },
+export async function verifyUserEmail(rawToken: string, meta: RequestMeta, email?: string) {
+  const candidateHashes = email
+    ? [sha256(`${email.toLowerCase()}:${rawToken}`), sha256(rawToken)]
+    : [sha256(rawToken)];
+
+  const record = await prisma.emailVerificationToken.findFirst({
+    where: { tokenHash: { in: candidateHashes } },
     include: { user: true },
   });
 
   if (!record || record.usedAt || record.expiresAt < new Date()) {
-    throw new AppError(400, "INVALID_OR_EXPIRED_TOKEN", "Verification link is invalid or has expired.");
+    throw new AppError(400, "INVALID_OR_EXPIRED_TOKEN", "Verification code is invalid or has expired.");
   }
 
   const updatedUser = await prisma.$transaction(async (tx) => {
@@ -179,6 +184,34 @@ export async function verifyUserEmail(rawToken: string, meta: RequestMeta) {
   return { user: toPublicUser(updatedUser) };
 }
 
+export async function setInitialPassword(userId: string, newPassword: string, meta: RequestMeta) {
+  const user = await prisma.user.findUnique({ where: { id: userId } });
+  if (!user || user.deletedAt) {
+    throw new AppError(404, "USER_NOT_FOUND", "User not found");
+  }
+  if (user.passwordHash.length > 0) {
+    throw new AppError(400, "PASSWORD_ALREADY_SET", "Password is already set. Use Forgot Password to change it.");
+  }
+
+  const passwordHash = await hashPassword(newPassword);
+  const updatedUser = await prisma.user.update({
+    where: { id: userId },
+    data: { passwordHash },
+  });
+
+  await recordAuditLog({
+    actorUserId: updatedUser.id,
+    actorRole: updatedUser.role,
+    action: "AUTH_PASSWORD_SET",
+    resourceType: "User",
+    resourceId: updatedUser.id,
+    ipAddress: meta.ipAddress,
+    userAgent: meta.userAgent,
+  });
+
+  return { user: toPublicUser(updatedUser) };
+}
+
 export async function resendVerificationEmail(email: string) {
   const user = await prisma.user.findUnique({ where: { email } });
   // Always return success to avoid email enumeration
@@ -194,6 +227,14 @@ export async function loginUser(input: LoginInput, meta: RequestMeta) {
   const user = await prisma.user.findUnique({ where: { email: input.email } });
   if (!user || user.deletedAt) {
     throw new AppError(401, "INVALID_CREDENTIALS", "Invalid email or password.");
+  }
+
+  if (!user.passwordHash) {
+    throw new AppError(
+      401,
+      "PASSWORD_NOT_SET",
+      "Please complete your account setup or use Forgot Password to set a password."
+    );
   }
 
   const valid = await verifyPassword(input.password, user.passwordHash);

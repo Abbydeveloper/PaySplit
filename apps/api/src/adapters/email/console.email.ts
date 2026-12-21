@@ -11,6 +11,17 @@ export class ConsoleEmailAdapter implements EmailProvider {
       { provider: this.name, messageId, to: input.to, subject: input.subject, text: input.text },
       "Transactional email logged (console adapter)"
     );
+    console.log(
+      [
+        "",
+        "==================== PAYSPLIT DEV EMAIL ====================",
+        `To:      ${input.to}`,
+        `Subject: ${input.subject}`,
+        input.text,
+        "============================================================",
+        "",
+      ].join("\n")
+    );
     return { provider: this.name, messageId };
   }
 }

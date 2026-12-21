@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { registerSchema, updateProfileSchema } from "./auth.schemas.js";
+import {
+  registerSchema,
+  setPasswordSchema,
+  updateProfileSchema,
+  verifyEmailSchema,
+} from "./auth.schemas.js";
 
 describe("auth schemas", () => {
   it("accepts a valid registration payload and normalizes email", () => {
@@ -11,6 +16,27 @@ describe("auth schemas", () => {
       confirmPassword: "Password1",
     });
     expect(parsed.email).toBe("ada@example.com");
+  });
+
+  it("accepts initial registration without password for progressive onboarding", () => {
+    const parsed = registerSchema.parse({
+      firstName: "Ada",
+      lastName: "Okafor",
+      email: "ada@example.com",
+    });
+    expect(parsed.password).toBeUndefined();
+  });
+
+  it("validates setPasswordSchema and 6-digit email verification codes", () => {
+    expect(
+      setPasswordSchema.safeParse({ password: "Password1", confirmPassword: "Password1" }).success
+    ).toBe(true);
+    expect(
+      setPasswordSchema.safeParse({ password: "Password1", confirmPassword: "Password2" }).success
+    ).toBe(false);
+    expect(
+      verifyEmailSchema.safeParse({ token: "184269", email: "ada@example.com" }).success
+    ).toBe(true);
   });
 
   it("rejects mismatched password confirmation", () => {

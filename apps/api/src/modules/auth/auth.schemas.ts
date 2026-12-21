@@ -13,6 +13,23 @@ export const registerSchema = z
     firstName: z.string().trim().min(1, "First name is required").max(80),
     lastName: z.string().trim().min(1, "Last name is required").max(80),
     email: z.string().trim().toLowerCase().email("Valid email address is required"),
+    password: passwordSchema.optional(),
+    confirmPassword: z.string().optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.password !== undefined || data.confirmPassword !== undefined) {
+      if (!data.password || data.password !== data.confirmPassword) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["confirmPassword"],
+          message: "Passwords do not match",
+        });
+      }
+    }
+  });
+
+export const setPasswordSchema = z
+  .object({
     password: passwordSchema,
     confirmPassword: z.string(),
   })
@@ -22,7 +39,8 @@ export const registerSchema = z
   });
 
 export const verifyEmailSchema = z.object({
-  token: z.string().trim().min(16, "Invalid verification token"),
+  token: z.string().trim().min(6, "Invalid verification code"),
+  email: z.string().trim().toLowerCase().email("Valid email address is required").optional(),
 });
 
 export const resendVerificationSchema = z.object({
