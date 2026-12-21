@@ -8,6 +8,7 @@ export interface AuthUser {
   lastName: string;
   email: string;
   emailVerified: boolean;
+  hasPassword?: boolean;
   countryCode: string | null;
   phoneNumber: string | null;
   expectedSalaryDay: number | null;
@@ -25,8 +26,8 @@ export const authApi = {
     firstName: string;
     lastName: string;
     email: string;
-    password: string;
-    confirmPassword: string;
+    password?: string;
+    confirmPassword?: string;
   }) {
     return apiFetch<AuthResponse>("/auth/register", {
       method: "POST",
@@ -35,11 +36,18 @@ export const authApi = {
     });
   },
 
-  verifyEmail(token: string) {
+  verifyEmail(token: string, email?: string) {
     return apiFetch<{ user: AuthUser }>("/auth/verify-email", {
       method: "POST",
-      body: JSON.stringify({ token }),
+      body: JSON.stringify(email ? { token, email } : { token }),
       skipAuthRetry: true,
+    });
+  },
+
+  setPassword(payload: { password: string; confirmPassword: string }) {
+    return apiFetch<{ user: AuthUser }>("/auth/set-password", {
+      method: "POST",
+      body: JSON.stringify(payload),
     });
   },
 
