@@ -46,7 +46,7 @@ async function onSubmit() {
     <!-- Top Subtle Header -->
     <header class="border-b border-[#F2F4F7]">
       <div class="mx-auto flex h-16 max-w-[1280px] items-center justify-between px-6 sm:px-10">
-        <RouterLink to="/" class="focus:outline-none">
+        <RouterLink to="/app" class="focus:outline-none">
           <BrandLogo show-wordmark size="sm" />
         </RouterLink>
         <span class="rounded-full bg-[#F4F8FB] px-3 py-1 text-[11px] font-semibold text-[#144362]">
