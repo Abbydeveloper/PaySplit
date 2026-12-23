@@ -12,7 +12,7 @@ import {
   RefreshCw,
   UploadCloud,
 } from "lucide-vue-next";
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { RouterLink, useRouter } from "vue-router";
 import AppShell from "@/components/AppShell.vue";
 import SuccessCheckBadge from "@/components/SuccessCheckBadge.vue";
@@ -141,6 +141,7 @@ function handleInternationalDocChange(event: Event) {
 
 // Step 3: Biometric Liveness state
 const videoEl = ref<HTMLVideoElement | null>(null);
+const bgVideoEl = ref<HTMLVideoElement | null>(null);
 const canvasEl = ref<HTMLCanvasElement | null>(null);
 const cameraStream = ref<MediaStream | null>(null);
 const cameraActive = ref(false);
@@ -292,22 +293,56 @@ async function handleIdentitySubmit() {
 
 async function startCamera() {
   errorMessage.value = null;
+
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    errorMessage.value =
+      "Your browser blocked camera APIs on this URL. Open PaySplit via http://localhost:5173 or HTTPS, or upload a selfie below.";
+    return;
+  }
+
+  stopCamera();
+
+  let stream: MediaStream;
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 640 } },
-      audio: false,
-    });
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 640 } },
+        audio: false,
+      });
+    } catch (firstErr) {
+      const name = firstErr instanceof DOMException ? firstErr.name : "";
+      if (name === "OverconstrainedError" || name === "NotFoundError" || name === "TypeError") {
+        stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+      } else {
+        throw firstErr;
+      }
+    }
+
     cameraStream.value = stream;
     cameraActive.value = true;
-    setTimeout(() => {
-      if (videoEl.value) {
-        videoEl.value.srcObject = stream;
-        void videoEl.value.play();
+    await nextTick();
+
+    for (const el of [videoEl.value, bgVideoEl.value]) {
+      if (el) {
+        el.srcObject = stream;
+        await el.play().catch(() => undefined);
       }
-    }, 50);
-  } catch {
-    errorMessage.value =
-      "Camera access was unavailable. You can upload a clear selfie photo below instead.";
+    }
+  } catch (err) {
+    const name = err instanceof DOMException ? err.name : "";
+    if (name === "NotAllowedError" || name === "PermissionDeniedError") {
+      errorMessage.value =
+        "Camera permission is blocked. Click the lock/camera icon in your browser address bar, allow Camera access, and click Take shot again (or upload a selfie below).";
+    } else if (name === "NotFoundError" || name === "DevicesNotFoundError") {
+      errorMessage.value =
+        "No camera was detected on this device. Connect/enable a webcam or upload a clear selfie photo below.";
+    } else if (name === "NotReadableError" || name === "TrackStartError") {
+      errorMessage.value =
+        "Your camera is currently in use by another app or browser tab. Close it and try again, or upload a selfie below.";
+    } else {
+      errorMessage.value =
+        "Camera access was unavailable. You can upload a clear selfie photo below instead.";
+    }
   }
 }
 
@@ -931,7 +966,7 @@ onMounted(() => {
                     <!-- Soft dimmed background stream when camera is live -->
                     <video
                       v-if="cameraActive"
-                      ref="videoEl"
+                      ref="bgVideoEl"
                       autoplay
                       playsinline
                       muted
@@ -951,7 +986,7 @@ onMounted(() => {
                     >
                       <video
                         v-if="cameraActive"
-                        :srcObject="cameraStream"
+                        ref="videoEl"
                         autoplay
                         playsinline
                         muted
