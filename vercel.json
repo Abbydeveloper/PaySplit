@@ -1,0 +1,7 @@
+{
+  "buildCommand": "pnpm --filter @paysplit/shared build && pnpm --filter @paysplit/web build",
+  "outputDirectory": "apps/web/dist",
+  "rewrites": [
+    { "source": "/(.*)", "destination": "/index.html" }
+  ]
+}
