@@ -2,9 +2,9 @@
   <div class="min-h-screen bg-white text-[#111827]">
     <!-- Admin header (Figma: logo, Overview | Manage Users | Settings, search, bell, profile pill) -->
     <header class="sticky top-0 z-30 border-b border-[#F0F2F5] bg-white">
-      <div class="mx-auto flex h-[72px] max-w-[1280px] items-center justify-between px-4 sm:px-8">
-        <button type="button" class="flex items-center focus:outline-none" @click="goToTab('overview')">
-          <BrandLogo size="sm" />
+      <div class="mx-auto flex h-[72px] max-w-[1280px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+        <button type="button" class="flex shrink-0 items-center focus:outline-none cursor-pointer" @click="goToTab('overview')">
+          <BrandLogo show-wordmark size="sm" />
         </button>
 
         <nav class="hidden h-full items-center gap-9 md:flex" aria-label="Admin navigation">
@@ -12,7 +12,7 @@
             v-for="tab in navTabs"
             :key="tab.id"
             type="button"
-            class="relative flex h-full items-center text-[13px] transition-colors"
+            class="relative flex h-full items-center px-1 text-[13px] transition-colors cursor-pointer"
             :class="isNavActive(tab.id) ? 'font-semibold text-[#111827]' : 'text-[#8E95A2] hover:text-[#111827]'"
             @click="goToTab(tab.id)"
           >
@@ -21,24 +21,24 @@
           </button>
         </nav>
 
-        <div class="flex items-center gap-2.5">
+        <div class="flex shrink-0 items-center gap-3">
           <button
             type="button"
             aria-label="Quick search"
-            class="flex h-9 w-9 items-center justify-center rounded-full border border-[#EAECF0] text-[#374151] hover:bg-[#F5F7FA]"
+            class="flex h-9 w-9 items-center justify-center rounded-[12px] border border-[#EBEBEB] bg-white text-[#414141] hover:border-[#D7D7D7] hover:bg-[#FAFAFA] transition-colors cursor-pointer"
             @click="showQuickSearch = true"
           >
-            <Search class="h-4 w-4" />
+            <Search class="h-4 w-4" :stroke-width="1.8" />
           </button>
 
           <div class="relative">
             <button
               type="button"
               aria-label="Admin alerts"
-              class="relative flex h-9 w-9 items-center justify-center rounded-full border border-[#EAECF0] text-[#374151] hover:bg-[#F5F7FA]"
+              class="relative flex h-9 w-9 items-center justify-center rounded-[12px] border border-[#EBEBEB] bg-white text-[#414141] hover:border-[#D7D7D7] hover:bg-[#FAFAFA] transition-colors cursor-pointer"
               @click="toggleAlerts"
             >
-              <Bell class="h-4 w-4" />
+              <Bell class="h-4 w-4" :stroke-width="1.8" />
               <span v-if="alertBadgeCount > 0" class="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-[#EF4444]" />
             </button>
             <div
@@ -186,11 +186,11 @@
           <div class="relative">
             <button
               type="button"
-              class="flex items-center gap-2 rounded-full border border-[#EAECF0] bg-white py-1 pl-1 pr-3 hover:bg-[#F9FAFB]"
+              class="flex h-9 items-center gap-2.5 rounded-[12px] border border-[#EBEBEB] bg-white pl-1.5 pr-3.5 hover:border-[#D7D7D7] hover:bg-[#FAFAFA] transition-colors cursor-pointer"
               @click="toggleProfileMenu"
             >
-              <span class="flex h-7 w-7 items-center justify-center rounded-full bg-[#111827] text-[11px] font-semibold text-white">{{ adminInitials }}</span>
-              <span class="hidden text-[13px] font-medium sm:inline">{{ auth.user?.firstName || "Admin" }}</span>
+              <span class="flex h-6 w-6 items-center justify-center rounded-[8px] bg-[#111827] text-[10px] font-semibold text-white">{{ adminInitials }}</span>
+              <span class="hidden text-[13px] font-medium text-[#111827] sm:inline">{{ auth.user?.firstName || "Admin" }}</span>
             </button>
             <div
               v-if="showProfileMenu"
