@@ -1,20 +1,31 @@
 <script setup lang="ts">
 import { formatMinorUnits } from "@paysplit/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
-import { CheckCircle2, Search, Send, ShieldCheck } from "lucide-vue-next";
+import {
+  CheckCircle2,
+  ChevronRight,
+  Eye,
+  Search,
+  Send,
+  Wallet,
+} from "lucide-vue-next";
 import { computed, ref } from "vue";
 import { RouterLink } from "vue-router";
 import AppShell from "@/components/AppShell.vue";
 import { activityApi } from "@/lib/activity.api";
 import { ApiError } from "@/lib/api";
+import { useAuthStore } from "@/stores/auth.store";
 
+const auth = useAuthStore();
 const queryClient = useQueryClient();
 
 const bannerError = ref<string | null>(null);
 const bannerSuccess = ref<string | null>(null);
 const payinAmountNaira = ref("600000");
 const userSearch = ref("");
-const activeTab = ref<"OVERVIEW" | "USERS" | "TRANSACTIONS">("OVERVIEW");
+const txSearch = ref("");
+const kycFilter = ref<"ALL" | "APPROVED" | "PENDING">("ALL");
+const activeTab = ref<"OVERVIEW" | "USERS" | "LEDGER">("OVERVIEW");
 
 const overviewQuery = useQuery({
   queryKey: ["admin-overview"],
@@ -31,16 +42,82 @@ const txnsQuery = useQuery({
   queryFn: () => activityApi.adminTransactions(),
 });
 
+const allUsers = computed(() => usersQuery.data.value?.users ?? []);
+const allTxns = computed(() => txnsQuery.data.value?.transactions ?? []);
+
+const greetingText = computed(() => {
+  const hour = new Date().getHours();
+  if (hour < 12) return "Good Morning";
+  if (hour < 17) return "Good Afternoon";
+  return "Good Evening";
+});
+
+const formattedToday = computed(() =>
+  new Date().toLocaleDateString("en-US", {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+  })
+);
+
+const totalUsersCount = computed(
+  () => overviewQuery.data.value?.overview.totalUsers ?? allUsers.value.length
+);
+
+const verifiedUsersCount = computed(
+  () => overviewQuery.data.value?.overview.kycApprovedUsers ?? 0
+);
+
+const pendingUsersCount = computed(() =>
+  Math.max(0, totalUsersCount.value - verifiedUsersCount.value)
+);
+
+const verificationRatePct = computed(() => {
+  if (totalUsersCount.value <= 0) return 0;
+  return Math.round((verifiedUsersCount.value / totalUsersCount.value) * 100);
+});
+
+const totalSalaryPaidMinor = computed(
+  () => overviewQuery.data.value?.overview.totalSalaryVolumeMinor ?? 0
+);
+
+const activeSalaryAccountsCount = computed(
+  () => overviewQuery.data.value?.overview.activeSalaryAccounts ?? 0
+);
+
 const filteredUsers = computed(() => {
-  const rows = usersQuery.data.value?.users ?? [];
-  if (!userSearch.value.trim()) return rows;
-  const q = userSearch.value.trim().toLowerCase();
+  let rows = allUsers.value;
+  if (kycFilter.value === "APPROVED") {
+    rows = rows.filter((u) => u.kycStatus === "APPROVED");
+  } else if (kycFilter.value === "PENDING") {
+    rows = rows.filter((u) => u.kycStatus !== "APPROVED");
+  }
+  if (userSearch.value.trim()) {
+    const q = userSearch.value.trim().toLowerCase();
+    rows = rows.filter(
+      (u) =>
+        `${u.firstName} ${u.lastName}`.toLowerCase().includes(q) ||
+        u.email.toLowerCase().includes(q)
+    );
+  }
+  return rows;
+});
+
+const filteredTxns = computed(() => {
+  const rows = allTxns.value;
+  if (!txSearch.value.trim()) return rows;
+  const q = txSearch.value.trim().toLowerCase();
   return rows.filter(
-    (u) =>
-      `${u.firstName} ${u.lastName}`.toLowerCase().includes(q) ||
-      u.email.toLowerCase().includes(q)
+    (t) =>
+      t.userEmail.toLowerCase().includes(q) ||
+      t.reference.toLowerCase().includes(q) ||
+      t.type.toLowerCase().includes(q)
   );
 });
+
+const recentUsers = computed(() => filteredUsers.value.slice(0, 7));
+const recentSalaryTxns = computed(() => filteredTxns.value.slice(0, 7));
 
 const testPayinMutation = useMutation({
   mutationFn: (userId: string) =>
@@ -77,144 +154,383 @@ const approveKycMutation = useMutation({
     bannerError.value = err instanceof ApiError ? err.message : "KYC override failed.";
   },
 });
+
+function formatShortDate(iso: string) {
+  return new Date(iso).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
+function formatKycLabel(status: string) {
+  if (status === "APPROVED") return "Verified";
+  if (status === "REJECTED") return "Rejected";
+  return "Pending";
+}
 </script>
 
 <template>
-  <AppShell full-bleed>
-    <!-- Figma Admin Dark Hero -->
-    <section class="ps-hero-bg text-white">
-      <div
-        class="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-4 px-4 py-7 sm:px-6 lg:px-8"
-      >
+  <AppShell>
+    <div class="space-y-6">
+      <!-- Top Admin Greeting + Tabs + Test Pay-In Toolbar (Exact Figma Light Layout) -->
+      <div class="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <div class="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#33A7F5]">
-            <ShieldCheck class="h-3.5 w-3.5" />
-            <span>Admin Operations Console</span>
-          </div>
-          <h1 class="mt-1 text-2xl font-medium tracking-tight text-white">
-            Paysplit Admin Dashboard
+          <h1 class="text-[24px] font-semibold tracking-tight text-[#111827]">
+            {{ greetingText }}, {{ auth.user?.firstName || "Admin" }}!
           </h1>
+          <p class="mt-1 text-[13px] text-[#8A94A6]">{{ formattedToday }}</p>
         </div>
 
-        <div class="flex items-center gap-2.5 rounded-xl border border-white/15 bg-white/[0.06] px-3.5 py-2">
-          <label class="text-xs text-slate-300">Test Salary Pay-In (₦):</label>
-          <input
-            v-model="payinAmountNaira"
-            type="number"
-            min="100"
-            class="w-28 rounded-lg border border-white/15 bg-white/10 px-2.5 py-1 text-xs font-semibold text-white tabular-nums focus:border-[#33A7F5] focus:outline-none"
-          />
-        </div>
-      </div>
-    </section>
+        <div class="flex flex-wrap items-center gap-3">
+          <!-- Figma Admin Nav Tabs -->
+          <div class="inline-flex items-center rounded-xl border border-[#EBEBEB] bg-white p-1">
+            <button
+              v-for="tab in [
+                { id: 'OVERVIEW', label: 'Overview' },
+                { id: 'USERS', label: 'Manage Users' },
+                { id: 'LEDGER', label: 'Full Ledger' },
+              ] as const"
+              :key="tab.id"
+              type="button"
+              :class="[
+                'cursor-pointer rounded-lg px-3.5 py-1.5 text-[12px] font-medium transition-colors',
+                activeTab === tab.id
+                  ? 'bg-[#111827] text-white'
+                  : 'text-[#6B7280] hover:text-[#111827]',
+              ]"
+              @click="activeTab = tab.id"
+            >
+              {{ tab.label }}
+            </button>
+          </div>
 
-    <div class="mx-auto max-w-[1280px] space-y-6 px-4 py-6 sm:px-6 lg:px-8">
-      <!-- Breadcrumb & Tabs -->
-      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[#EBEBEB] pb-3">
-        <div class="flex items-center gap-6">
-          <button
-            v-for="tab in [
-              { id: 'OVERVIEW', label: 'Overview' },
-              { id: 'USERS', label: 'Manage Users' },
-              { id: 'TRANSACTIONS', label: 'Ledger Transactions' },
-            ] as const"
-            :key="tab.id"
-            type="button"
-            :class="[
-              'relative pb-3 -mb-3 text-xs font-medium transition-colors cursor-pointer',
-              activeTab === tab.id
-                ? 'font-semibold text-[#111827]'
-                : 'text-[#7C7C7C] hover:text-[#111827]',
-            ]"
-            @click="activeTab = tab.id"
-          >
-            {{ tab.label }}
-            <span
-              v-if="activeTab === tab.id"
-              class="absolute inset-x-0 bottom-0 h-[2.5px] rounded-t-full bg-[#33A7F5]"
+          <div class="flex items-center gap-2 rounded-xl border border-[#EBEBEB] bg-white px-3 py-1.5">
+            <label class="text-[11px] font-medium text-[#6B7280]">Test Pay-In (₦):</label>
+            <input
+              v-model="payinAmountNaira"
+              type="number"
+              min="100"
+              class="w-24 rounded-lg border border-[#E5E7EB] bg-[#F9FAFB] px-2 py-1 text-[12px] font-semibold text-[#111827] tabular-nums focus:border-[#33A7F5] focus:outline-none"
             />
-          </button>
+          </div>
+
+          <RouterLink
+            to="/dashboard"
+            class="text-[12px] font-medium text-[#33A7F5] hover:underline"
+          >
+            User View
+          </RouterLink>
         </div>
-        <RouterLink to="/dashboard" class="text-xs font-medium text-[#33A7F5] hover:underline">
-          Back to User Dashboard
-        </RouterLink>
       </div>
 
+      <!-- Status Banners -->
       <div
         v-if="bannerError"
         role="alert"
-        class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700"
+        class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-[12px] font-medium text-rose-700"
       >
         {{ bannerError }}
       </div>
       <div
         v-if="bannerSuccess"
-        class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-700"
+        class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-[12px] font-medium text-emerald-700"
       >
         {{ bannerSuccess }}
       </div>
 
-      <!-- 4 Figma Soft-Blue KPIs -->
-      <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div class="rounded-2xl bg-[#F4F8FB] p-5">
-          <p class="text-xs font-medium text-[#5F5F5F]">Total Customers</p>
-          <p class="mt-2 text-2xl font-bold text-[#111827] tabular-nums">
-            {{ overviewQuery.data.value?.overview.totalUsers ?? 0 }}
+      <!-- 4 Soft Ice-Blue Figma KPI Cards -->
+      <section class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <button
+          type="button"
+          class="group cursor-pointer rounded-2xl border border-[#E7F2FC] bg-gradient-to-b from-[#F4F9FE] to-[#FAFCFF] p-5 text-left transition-all hover:border-[#33A7F5]/50"
+          @click="
+            kycFilter = 'ALL';
+            activeTab = 'USERS';
+          "
+        >
+          <div class="flex items-center justify-between">
+            <p class="text-[13px] font-medium text-[#6B7280]">Total Users</p>
+            <ChevronRight class="h-4 w-4 text-[#9CA3AF] transition-transform group-hover:translate-x-0.5" />
+          </div>
+          <p class="mt-3 text-[26px] font-bold tracking-tight text-[#111827] tabular-nums">
+            {{ totalUsersCount }}
           </p>
-          <p class="mt-2 text-[11px] font-medium text-[#34C759]">
-            {{ overviewQuery.data.value?.overview.kycApprovedUsers ?? 0 }} KYC approved
-          </p>
-        </div>
-        <div class="rounded-2xl bg-[#F4F8FB] p-5">
-          <p class="text-xs font-medium text-[#5F5F5F]">Active Salary Accounts</p>
-          <p class="mt-2 text-2xl font-bold text-[#111827] tabular-nums">
-            {{ overviewQuery.data.value?.overview.activeSalaryAccounts ?? 0 }}
-          </p>
-          <p class="mt-2 text-[11px] text-[#7C7C7C]">Provisioned virtual NUBANs</p>
-        </div>
-        <div class="rounded-2xl bg-[#F4F8FB] p-5">
-          <p class="text-xs font-medium text-[#5F5F5F]">Confirmed Salary Volume</p>
-          <p class="mt-2 text-2xl font-bold text-[#111827] tabular-nums">
-            {{ formatMinorUnits(overviewQuery.data.value?.overview.totalSalaryVolumeMinor ?? 0) }}
-          </p>
-          <p class="mt-2 text-[11px] text-[#7C7C7C]">Ledger-verified deposits</p>
-        </div>
-        <div class="rounded-2xl bg-[#F4F8FB] p-5">
-          <p class="text-xs font-medium text-[#5F5F5F]">Split Executions</p>
-          <p class="mt-2 text-2xl font-bold text-[#111827] tabular-nums">
-            {{ overviewQuery.data.value?.overview.totalSplitExecutions ?? 0 }}
-          </p>
-          <p class="mt-2 text-[11px] font-medium text-rose-500">
-            {{ overviewQuery.data.value?.overview.failedItems ?? 0 }} failed items
-          </p>
-        </div>
-      </div>
+          <div class="mt-3 flex items-center justify-between gap-2 text-[11px]">
+            <span class="text-[#8A94A6]">Enrolled Employees</span>
+            <span class="font-semibold text-[#33A7F5]">Browse/view all</span>
+          </div>
+        </button>
 
-      <!-- Manage Users -->
-      <section
-        v-if="activeTab === 'OVERVIEW' || activeTab === 'USERS'"
-        class="rounded-2xl border border-[#EBEBEB] bg-white p-5"
-      >
+        <button
+          type="button"
+          class="group cursor-pointer rounded-2xl border border-[#E7F2FC] bg-gradient-to-b from-[#F4F9FE] to-[#FAFCFF] p-5 text-left transition-all hover:border-[#33A7F5]/50"
+          @click="
+            kycFilter = 'APPROVED';
+            activeTab = 'USERS';
+          "
+        >
+          <div class="flex items-center justify-between">
+            <p class="text-[13px] font-medium text-[#6B7280]">Verified Users</p>
+            <ChevronRight class="h-4 w-4 text-[#9CA3AF] transition-transform group-hover:translate-x-0.5" />
+          </div>
+          <p class="mt-3 text-[26px] font-bold tracking-tight text-[#111827] tabular-nums">
+            {{ verifiedUsersCount }}
+          </p>
+          <p class="mt-3 text-[11px] text-[#8A94A6]">
+            {{ verificationRatePct }}% verification rate
+          </p>
+        </button>
+
+        <button
+          type="button"
+          class="group cursor-pointer rounded-2xl border border-[#E7F2FC] bg-gradient-to-b from-[#F4F9FE] to-[#FAFCFF] p-5 text-left transition-all hover:border-[#33A7F5]/50"
+          @click="
+            kycFilter = 'PENDING';
+            activeTab = 'USERS';
+          "
+        >
+          <div class="flex items-center justify-between">
+            <p class="text-[13px] font-medium text-[#6B7280]">Pending Verification</p>
+            <ChevronRight class="h-4 w-4 text-[#9CA3AF] transition-transform group-hover:translate-x-0.5" />
+          </div>
+          <p class="mt-3 text-[26px] font-bold tracking-tight text-[#111827] tabular-nums">
+            {{ pendingUsersCount }}
+          </p>
+          <p class="mt-3 text-[11px] text-[#8A94A6]">Pending compliance ID review</p>
+        </button>
+
+        <button
+          type="button"
+          class="group cursor-pointer rounded-2xl border border-[#E7F2FC] bg-gradient-to-b from-[#F4F9FE] to-[#FAFCFF] p-5 text-left transition-all hover:border-[#33A7F5]/50"
+          @click="activeTab = 'LEDGER'"
+        >
+          <div class="flex items-center justify-between">
+            <p class="text-[13px] font-medium text-[#6B7280]">Total Salary Paid</p>
+            <ChevronRight class="h-4 w-4 text-[#9CA3AF] transition-transform group-hover:translate-x-0.5" />
+          </div>
+          <p class="mt-3 text-[26px] font-bold tracking-tight text-[#111827] tabular-nums">
+            {{ formatMinorUnits(totalSalaryPaidMinor) }}
+          </p>
+          <p class="mt-3 text-[11px] text-[#8A94A6]">
+            Disbursed across {{ activeSalaryAccountsCount }} active account{{
+              activeSalaryAccountsCount === 1 ? "" : "s"
+            }}
+          </p>
+        </button>
+      </section>
+
+      <!-- ================================================================
+           OVERVIEW TAB — FIGMA SIDE-BY-SIDE "Recent Users" & "Recent Salary payment"
+           ================================================================ -->
+      <section v-if="activeTab === 'OVERVIEW'" class="grid grid-cols-1 gap-5 xl:grid-cols-2">
+        <!-- Left Card: Recent Users -->
+        <div class="flex flex-col justify-between rounded-2xl border border-[#EBEBEB] bg-white p-5">
+          <div>
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <h2 class="text-[15px] font-semibold text-[#111827]">Recent Users</h2>
+              <div class="relative">
+                <Search class="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-[#9CA3AF]" />
+                <input
+                  v-model="userSearch"
+                  type="text"
+                  placeholder="Search"
+                  class="w-44 rounded-lg border border-[#E5E7EB] bg-[#F9FAFB] py-1.5 pl-8 pr-3 text-[12px] text-[#111827] placeholder-[#9CA3AF] focus:border-[#33A7F5] focus:bg-white focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div class="mt-4 overflow-x-auto">
+              <table class="w-full text-left text-[12px]">
+                <thead>
+                  <tr class="border-b border-[#F3F4F6] text-[11px] font-medium text-[#9CA3AF]">
+                    <th class="pb-3 pr-3">Employee</th>
+                    <th class="pb-3 pr-3">Verification</th>
+                    <th class="pb-3 pr-3">Status</th>
+                    <th class="pb-3 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-[#F5F5F5]">
+                  <tr v-for="u in recentUsers" :key="u.id" class="hover:bg-[#FAFAFA]">
+                    <td class="py-3 pr-3">
+                      <p class="font-semibold text-[#111827]">{{ u.firstName }} {{ u.lastName }}</p>
+                      <p class="text-[11px] text-[#8A94A6]">{{ u.email }}</p>
+                    </td>
+                    <td class="py-3 pr-3 text-[#4B5563]">
+                      {{ formatKycLabel(u.kycStatus) }}
+                    </td>
+                    <td class="py-3 pr-3">
+                      <span
+                        :class="[
+                          'inline-flex rounded-full px-2.5 py-0.5 text-[10px] font-semibold',
+                          u.kycStatus === 'APPROVED'
+                            ? 'bg-[#ECFDF3] text-[#16A34A]'
+                            : u.kycStatus === 'REJECTED'
+                              ? 'bg-rose-50 text-rose-600'
+                              : 'bg-amber-50 text-amber-600',
+                        ]"
+                      >
+                        {{ u.kycStatus === "APPROVED" ? "Active" : formatKycLabel(u.kycStatus) }}
+                      </span>
+                    </td>
+                    <td class="py-3 text-right">
+                      <button
+                        type="button"
+                        title="Manage user"
+                        class="inline-flex cursor-pointer items-center justify-center rounded-lg p-1.5 text-[#6B7280] hover:bg-[#F3F4F6] hover:text-[#111827]"
+                        @click="
+                          userSearch = u.email;
+                          activeTab = 'USERS';
+                        "
+                      >
+                        <Eye class="h-4 w-4" />
+                      </button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="mt-4 flex items-center justify-between border-t border-[#F3F4F6] pt-3.5 text-[12px]">
+            <span class="text-[#8A94A6]">
+              Showing {{ recentUsers.length }} of {{ filteredUsers.length }} users
+            </span>
+            <button
+              type="button"
+              class="inline-flex cursor-pointer items-center gap-0.5 font-medium text-[#33A7F5] hover:underline"
+              @click="activeTab = 'USERS'"
+            >
+              <span>View Full List</span>
+              <ChevronRight class="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+
+        <!-- Right Card: Recent Salary payment -->
+        <div class="flex flex-col justify-between rounded-2xl border border-[#EBEBEB] bg-white p-5">
+          <div>
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <h2 class="text-[15px] font-semibold text-[#111827]">Recent Salary payment</h2>
+              <div class="relative">
+                <Search class="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-[#9CA3AF]" />
+                <input
+                  v-model="txSearch"
+                  type="text"
+                  placeholder="Search"
+                  class="w-44 rounded-lg border border-[#E5E7EB] bg-[#F9FAFB] py-1.5 pl-8 pr-3 text-[12px] text-[#111827] placeholder-[#9CA3AF] focus:border-[#33A7F5] focus:bg-white focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div class="mt-4 overflow-x-auto">
+              <table class="w-full text-left text-[12px]">
+                <thead>
+                  <tr class="border-b border-[#F3F4F6] text-[11px] font-medium text-[#9CA3AF]">
+                    <th class="pb-3 pr-3">Employee</th>
+                    <th class="pb-3 pr-3">Pay ID</th>
+                    <th class="pb-3 pr-3">Status</th>
+                    <th class="pb-3 text-right">Amount</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-[#F5F5F5]">
+                  <tr v-for="t in recentSalaryTxns" :key="t.id" class="hover:bg-[#FAFAFA]">
+                    <td class="py-3 pr-3">
+                      <div class="flex items-center gap-2.5">
+                        <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#EBF6FE] text-[#33A7F5]">
+                          <Wallet class="h-3.5 w-3.5" />
+                        </span>
+                        <div class="min-w-0">
+                          <p class="truncate font-semibold text-[#111827]">{{ t.userEmail }}</p>
+                          <p class="text-[10px] text-[#8A94A6]">{{ formatShortDate(t.createdAt) }}</p>
+                        </div>
+                      </div>
+                    </td>
+                    <td class="py-3 pr-3 font-mono text-[11px] text-[#6B7280]">
+                      {{ t.reference.slice(0, 14) }}
+                    </td>
+                    <td class="py-3 pr-3">
+                      <span
+                        :class="[
+                          'inline-flex rounded-full px-2.5 py-0.5 text-[10px] font-semibold',
+                          t.status === 'SUCCESS'
+                            ? 'bg-[#ECFDF3] text-[#16A34A]'
+                            : t.status === 'FAILED'
+                              ? 'bg-rose-50 text-rose-600'
+                              : 'bg-amber-50 text-amber-600',
+                        ]"
+                      >
+                        {{ t.status === "SUCCESS" ? "Completed" : t.status }}
+                      </span>
+                    </td>
+                    <td class="py-3 text-right font-semibold text-[#33A7F5] tabular-nums">
+                      +{{ formatMinorUnits(t.amountMinor) }}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="mt-4 flex items-center justify-between border-t border-[#F3F4F6] pt-3.5 text-[12px]">
+            <span class="text-[#8A94A6]">
+              Showing {{ recentSalaryTxns.length }} of {{ filteredTxns.length }} entries
+            </span>
+            <button
+              type="button"
+              class="inline-flex cursor-pointer items-center gap-0.5 font-medium text-[#33A7F5] hover:underline"
+              @click="activeTab = 'LEDGER'"
+            >
+              <span>View Full Ledger</span>
+              <ChevronRight class="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           MANAGE USERS TAB
+           ================================================================ -->
+      <section v-if="activeTab === 'USERS'" class="rounded-2xl border border-[#EBEBEB] bg-white p-6">
         <div class="flex flex-wrap items-center justify-between gap-3">
-          <h2 class="text-sm font-semibold text-[#111827]">
-            Manage Users &amp; Test Salary Pay-Ins
-          </h2>
+          <div class="flex flex-wrap items-center gap-2">
+            <h2 class="mr-2 text-[15px] font-semibold text-[#111827]">Manage Users</h2>
+            <button
+              v-for="pill in [
+                { id: 'ALL', label: 'All' },
+                { id: 'APPROVED', label: 'Verified' },
+                { id: 'PENDING', label: 'Pending KYC' },
+              ] as const"
+              :key="pill.id"
+              type="button"
+              :class="[
+                'cursor-pointer rounded-full px-3 py-1 text-[11px] font-medium transition-colors',
+                kycFilter === pill.id
+                  ? 'bg-[#111827] text-white'
+                  : 'bg-[#F3F4F6] text-[#6B7280] hover:text-[#111827]',
+              ]"
+              @click="kycFilter = pill.id"
+            >
+              {{ pill.label }}
+            </button>
+          </div>
+
           <div class="relative">
-            <Search class="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-[#9A9A9A]" />
+            <Search class="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-[#9CA3AF]" />
             <input
               v-model="userSearch"
               type="text"
               placeholder="Search user name or email"
-              class="w-56 rounded-lg border border-[#E6E6E6] bg-[#FBFBFB] py-1.5 pl-8 pr-3 text-xs text-[#111827] placeholder-[#9A9A9A] focus:border-[#33A7F5] focus:outline-none"
+              class="w-60 rounded-lg border border-[#E5E7EB] bg-[#F9FAFB] py-1.5 pl-8 pr-3 text-[12px] text-[#111827] placeholder-[#9CA3AF] focus:border-[#33A7F5] focus:bg-white focus:outline-none"
             />
           </div>
         </div>
 
-        <div class="mt-4 overflow-x-auto">
-          <table class="w-full text-left text-xs">
+        <div class="mt-5 overflow-x-auto">
+          <table class="w-full text-left text-[12px]">
             <thead>
-              <tr class="border-b border-[#F0F0F0] text-[11px] font-medium text-[#9A9A9A]">
-                <th class="pb-3 pr-4">User</th>
+              <tr class="border-b border-[#F0F0F0] text-[11px] font-medium text-[#9CA3AF]">
+                <th class="pb-3 pr-4">Employee</th>
                 <th class="pb-3 pr-4">KYC Status</th>
                 <th class="pb-3 pr-4">Salary Account</th>
                 <th class="pb-3 pr-4 text-right">Balance</th>
@@ -222,30 +538,30 @@ const approveKycMutation = useMutation({
               </tr>
             </thead>
             <tbody class="divide-y divide-[#F5F5F5]">
-              <tr v-for="u in filteredUsers" :key="u.id" class="hover:bg-[#FBFBFB]">
+              <tr v-for="u in filteredUsers" :key="u.id" class="hover:bg-[#FAFAFA]">
                 <td class="py-3.5 pr-4">
                   <p class="font-semibold text-[#111827]">{{ u.firstName }} {{ u.lastName }}</p>
-                  <p class="text-[11px] text-[#7C7C7C]">{{ u.email }} · {{ u.role }}</p>
+                  <p class="text-[11px] text-[#8A94A6]">{{ u.email }} · {{ u.role }}</p>
                 </td>
                 <td class="py-3.5 pr-4">
                   <span
                     :class="[
-                      'rounded-full px-2.5 py-0.5 text-[10px] font-semibold',
+                      'inline-flex rounded-full px-2.5 py-0.5 text-[10px] font-semibold',
                       u.kycStatus === 'APPROVED'
-                        ? 'bg-emerald-50 text-[#34C759]'
+                        ? 'bg-[#ECFDF3] text-[#16A34A]'
                         : u.kycStatus === 'REJECTED'
                           ? 'bg-rose-50 text-rose-600'
                           : 'bg-amber-50 text-amber-600',
                     ]"
                   >
-                    {{ u.kycStatus }}
+                    {{ formatKycLabel(u.kycStatus) }}
                   </span>
                 </td>
-                <td class="py-3.5 pr-4 text-[#5F5F5F]">
+                <td class="py-3.5 pr-4 text-[#4B5563]">
                   <span v-if="u.salaryAccount" class="font-mono text-[11px]">
                     {{ u.salaryAccount.bankName }} · {{ u.salaryAccount.accountNumber }}
                   </span>
-                  <span v-else class="text-[#9A9A9A]">Not provisioned</span>
+                  <span v-else class="text-[#9CA3AF]">Not provisioned</span>
                 </td>
                 <td class="py-3.5 pr-4 text-right font-bold text-[#111827] tabular-nums">
                   {{ formatMinorUnits(u.salaryAccount?.balanceMinor ?? 0) }}
@@ -254,7 +570,7 @@ const approveKycMutation = useMutation({
                   <button
                     v-if="u.kycStatus !== 'APPROVED'"
                     type="button"
-                    class="mr-2 inline-flex items-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-[11px] font-semibold text-[#34C759] hover:bg-emerald-100 cursor-pointer"
+                    class="mr-2 inline-flex cursor-pointer items-center gap-1 rounded-xl border border-emerald-200 bg-[#ECFDF3] px-3 py-1.5 text-[11px] font-semibold text-[#16A34A] hover:bg-emerald-100"
                     @click="approveKycMutation.mutate(u.id)"
                   >
                     <CheckCircle2 class="h-3.5 w-3.5" />
@@ -264,7 +580,7 @@ const approveKycMutation = useMutation({
                     v-if="u.salaryAccount"
                     type="button"
                     :disabled="testPayinMutation.isPending.value"
-                    class="inline-flex items-center gap-1 rounded-xl bg-[#33A7F5] px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-[#2986C4] cursor-pointer"
+                    class="inline-flex cursor-pointer items-center gap-1 rounded-xl bg-[#33A7F5] px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-[#2986C4]"
                     @click="testPayinMutation.mutate(u.id)"
                   >
                     <Send class="h-3.5 w-3.5" />
@@ -277,16 +593,27 @@ const approveKycMutation = useMutation({
         </div>
       </section>
 
-      <!-- Platform Ledger Transactions -->
-      <section
-        v-if="activeTab === 'OVERVIEW' || activeTab === 'TRANSACTIONS'"
-        class="rounded-2xl border border-[#EBEBEB] bg-white p-5"
-      >
-        <h2 class="text-sm font-semibold text-[#111827]">Recent Platform Ledger Transactions</h2>
-        <div class="mt-4 overflow-x-auto">
-          <table class="w-full text-left text-xs">
+      <!-- ================================================================
+           FULL LEDGER TAB
+           ================================================================ -->
+      <section v-if="activeTab === 'LEDGER'" class="rounded-2xl border border-[#EBEBEB] bg-white p-6">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <h2 class="text-[15px] font-semibold text-[#111827]">Platform Ledger Transactions</h2>
+          <div class="relative">
+            <Search class="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-[#9CA3AF]" />
+            <input
+              v-model="txSearch"
+              type="text"
+              placeholder="Search email, ref, or type"
+              class="w-60 rounded-lg border border-[#E5E7EB] bg-[#F9FAFB] py-1.5 pl-8 pr-3 text-[12px] text-[#111827] placeholder-[#9CA3AF] focus:border-[#33A7F5] focus:bg-white focus:outline-none"
+            />
+          </div>
+        </div>
+
+        <div class="mt-5 overflow-x-auto">
+          <table class="w-full text-left text-[12px]">
             <thead>
-              <tr class="border-b border-[#F0F0F0] text-[11px] font-medium text-[#9A9A9A]">
+              <tr class="border-b border-[#F0F0F0] text-[11px] font-medium text-[#9CA3AF]">
                 <th class="pb-3 pr-4">Date</th>
                 <th class="pb-3 pr-4">User</th>
                 <th class="pb-3 pr-4">Reference</th>
@@ -296,14 +623,23 @@ const approveKycMutation = useMutation({
               </tr>
             </thead>
             <tbody class="divide-y divide-[#F5F5F5]">
-              <tr v-for="t in txnsQuery.data.value?.transactions ?? []" :key="t.id">
-                <td class="py-3 pr-4 text-[#7C7C7C]">{{ new Date(t.createdAt).toLocaleString() }}</td>
-                <td class="py-3 pr-4 text-[#414141]">{{ t.userEmail }}</td>
-                <td class="py-3 pr-4 font-mono text-[11px] text-[#111827]">{{ t.reference }}</td>
-                <td class="py-3 pr-4 text-[#5F5F5F]">{{ t.type }}</td>
+              <tr v-for="t in filteredTxns" :key="t.id" class="hover:bg-[#FAFAFA]">
+                <td class="py-3 pr-4 text-[#6B7280]">{{ new Date(t.createdAt).toLocaleString() }}</td>
+                <td class="py-3 pr-4 font-medium text-[#111827]">{{ t.userEmail }}</td>
+                <td class="py-3 pr-4 font-mono text-[11px] text-[#4B5563]">{{ t.reference }}</td>
+                <td class="py-3 pr-4 text-[#4B5563]">{{ t.type }}</td>
                 <td class="py-3 pr-4">
-                  <span class="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-[#34C759]">
-                    {{ t.status }}
+                  <span
+                    :class="[
+                      'inline-flex rounded-full px-2.5 py-0.5 text-[10px] font-semibold',
+                      t.status === 'SUCCESS'
+                        ? 'bg-[#ECFDF3] text-[#16A34A]'
+                        : t.status === 'FAILED'
+                          ? 'bg-rose-50 text-rose-600'
+                          : 'bg-amber-50 text-amber-600',
+                    ]"
+                  >
+                    {{ t.status === "SUCCESS" ? "Completed" : t.status }}
                   </span>
                 </td>
                 <td class="py-3 text-right font-bold text-[#111827] tabular-nums">
