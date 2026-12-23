@@ -143,7 +143,7 @@ function submitContact() {
 
 <template>
   <div
-    class="min-h-screen w-full bg-[#F7F9FC] text-[#111111] antialiased selection:bg-[#33A7F5]/20"
+    class="min-h-screen w-full overflow-x-hidden bg-[#F7F9FC] text-[#111111] antialiased selection:bg-[#33A7F5]/20"
     style="font-family: 'Plus Jakarta Sans', 'Arimo', sans-serif"
   >
     <!-- ================================================================

@@ -375,10 +375,10 @@ const cashFlowMonths = computed(() => {
         </div>
 
         <!-- Right Hero Actions -->
-        <div class="flex items-center gap-3.5 self-start lg:self-center">
+        <div class="flex flex-wrap items-center gap-3 sm:gap-3.5 self-start lg:self-center">
           <button
             type="button"
-            class="inline-flex h-[58px] items-center justify-center gap-2.5 rounded-[14px] border border-white/25 bg-[#0B1622]/65 px-6 text-[14px] font-medium text-white backdrop-blur-sm shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_8px_24px_rgba(0,0,0,0.45)] hover:bg-white/10 transition-colors cursor-pointer"
+            class="inline-flex h-[48px] sm:h-[58px] items-center justify-center gap-2.5 rounded-[14px] border border-white/25 bg-[#0B1622]/65 px-5 sm:px-6 text-[13.5px] sm:text-[14px] font-medium text-white backdrop-blur-sm shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_8px_24px_rgba(0,0,0,0.45)] hover:bg-white/10 transition-colors cursor-pointer"
             @click="exportCsv"
           >
             <span>Export</span>
@@ -386,7 +386,7 @@ const cashFlowMonths = computed(() => {
           </button>
           <RouterLink
             to="/destinations"
-            class="inline-flex h-[58px] items-center justify-center gap-2.5 rounded-[14px] border border-white/20 bg-[#33A7F5] px-7 text-[14px] font-medium text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_8px_24px_rgba(51,167,245,0.38)] hover:bg-[#2986C4] transition-colors"
+            class="inline-flex h-[48px] sm:h-[58px] items-center justify-center gap-2.5 rounded-[14px] border border-white/20 bg-[#33A7F5] px-5 sm:px-7 text-[13.5px] sm:text-[14px] font-medium text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_8px_24px_rgba(51,167,245,0.38)] hover:bg-[#2986C4] transition-colors"
           >
             <Plus class="h-[18px] w-[18px]" :stroke-width="2" />
             <span>Create Wallet</span>

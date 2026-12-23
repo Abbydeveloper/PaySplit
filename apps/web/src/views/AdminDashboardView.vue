@@ -1,5 +1,5 @@
 <template>
-  <div class="min-h-screen bg-white text-[#111827]">
+  <div class="min-h-screen overflow-x-hidden bg-white text-[#111827]">
     <!-- Admin header (Figma: logo, Overview | Manage Users | Settings, search, bell, profile pill) -->
     <header class="sticky top-0 z-30 border-b border-[#F0F2F5] bg-white">
       <div class="mx-auto flex h-[72px] max-w-[1280px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
@@ -650,13 +650,13 @@
           </div>
 
           <!-- Soft Gray Pill Sub-Navbar (Exact Figma: Transactions | Split | Wallets | Beneficiary | Profile & Verification) -->
-          <div>
-            <div class="inline-flex flex-wrap items-center gap-1 rounded-[10px] bg-[#F5F6F8] p-1">
+          <div class="overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <div class="inline-flex min-w-max items-center gap-1 rounded-[10px] bg-[#F5F6F8] p-1">
               <button
                 v-for="sub in userDetailTabs"
                 :key="sub.id"
                 type="button"
-                class="rounded-[8px] px-3.5 py-1.5 text-[12px] transition-colors"
+                class="whitespace-nowrap rounded-[8px] px-3.5 py-1.5 text-[12px] transition-colors cursor-pointer"
                 :class="
                   userDetailTab === sub.id
                     ? 'bg-[#E8EAEE] font-semibold text-[#111827]'
@@ -675,7 +675,7 @@
               <div class="flex flex-wrap items-center justify-between gap-3 pb-4">
                 <h3 class="text-[14px] font-medium text-[#111827]">Financial Activity</h3>
                 <div class="flex flex-wrap items-center gap-2.5">
-                  <div class="relative w-48">
+                  <div class="relative w-full sm:w-48">
                     <Search class="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#9CA3AF]" />
                     <input v-model="userTxSearch" type="text" placeholder="Search" :class="searchInputClass" @input="userTxPage = 1" />
                   </div>
@@ -753,7 +753,7 @@
               <div class="flex flex-wrap items-center justify-between gap-3 pb-4">
                 <h3 class="text-[14px] font-medium text-[#111827]">All Split Rules</h3>
                 <div class="flex flex-wrap items-center gap-2.5">
-                  <div class="relative w-48">
+                  <div class="relative w-full sm:w-48">
                     <Search class="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#9CA3AF]" />
                     <input v-model="userSplitSearch" type="text" placeholder="Search" :class="searchInputClass" />
                   </div>
@@ -920,7 +920,7 @@
                   </button>
                 </div>
                 <div class="flex flex-wrap items-center gap-2.5">
-                  <div class="relative w-48">
+                  <div class="relative w-full sm:w-48">
                     <Search class="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#9CA3AF]" />
                     <input
                       v-model="walletActivitySearch"
@@ -1015,7 +1015,7 @@
               <div class="flex flex-wrap items-center justify-between gap-3 pb-4">
                 <h3 class="text-[14px] font-medium text-[#111827]">All Beneficiary</h3>
                 <div class="flex flex-wrap items-center gap-2.5">
-                  <div class="relative w-48">
+                  <div class="relative w-full sm:w-48">
                     <Search class="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#9CA3AF]" />
                     <input v-model="userBeneficiarySearch" type="text" placeholder="Search" :class="searchInputClass" />
                   </div>
@@ -1242,7 +1242,7 @@
         <div class="rounded-[16px] border border-[#EFEFEF] bg-white p-5">
           <div class="flex flex-wrap items-center justify-between gap-3 pb-4">
             <h2 class="text-[14px] font-medium">All Platform Transactions</h2>
-            <div class="relative w-64">
+            <div class="relative w-full sm:w-64">
               <Search class="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#9CA3AF]" />
               <input v-model="ledgerSearch" type="text" placeholder="Search reference or user" :class="searchInputClass" @input="ledgerPage = 1" />
             </div>

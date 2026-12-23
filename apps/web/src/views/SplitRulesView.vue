@@ -575,8 +575,8 @@ const retryMutation = useMutation({
         </div>
 
         <form class="mt-5 space-y-4" @submit.prevent="createRuleMutation.mutate()">
-          <div class="grid grid-cols-3 gap-3">
-            <div class="col-span-2">
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div class="sm:col-span-2">
               <label class="block text-xs font-medium text-[#414141]">Rule Name *</label>
               <input
                 v-model="ruleName"
@@ -746,8 +746,8 @@ const retryMutation = useMutation({
         </div>
 
         <form class="mt-5 space-y-4" @submit.prevent="updateRuleMutation.mutate()">
-          <div class="grid grid-cols-3 gap-3">
-            <div class="col-span-2">
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div class="sm:col-span-2">
               <label class="block text-xs font-medium text-[#414141]">Rule Name *</label>
               <input
                 v-model="editRuleName"

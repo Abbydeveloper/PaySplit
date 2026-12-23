@@ -166,7 +166,7 @@ async function handleLogout() {
 </script>
 
 <template>
-  <div class="min-h-screen bg-[#FBFBFB] text-[#111827]">
+  <div class="min-h-screen overflow-x-hidden bg-[#FBFBFB] text-[#111827]">
     <header class="sticky top-0 z-30 border-b border-[#EBEBEB] bg-white">
       <div class="mx-auto flex h-14 max-w-[1280px] items-center justify-between px-4 sm:px-6 lg:px-8">
         <!-- Left: Brand -->
