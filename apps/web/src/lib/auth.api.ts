@@ -68,6 +68,14 @@ export const authApi = {
     });
   },
 
+  adminLogin(payload: { email: string; password: string }) {
+    return apiFetch<AuthResponse>("/auth/admin/login", {
+      method: "POST",
+      body: JSON.stringify(payload),
+      skipAuthRetry: true,
+    });
+  },
+
   refresh() {
     return apiFetch<AuthResponse>("/auth/refresh", {
       method: "POST",

@@ -11,6 +11,7 @@ import SplitRulesView from "@/views/SplitRulesView.vue";
 import TransactionsView from "@/views/TransactionsView.vue";
 import WalletsView from "@/views/WalletsView.vue";
 import ForgotPasswordView from "@/views/auth/ForgotPasswordView.vue";
+import AdminLoginView from "@/views/auth/AdminLoginView.vue";
 import LoginView from "@/views/auth/LoginView.vue";
 import RegisterView from "@/views/auth/RegisterView.vue";
 import ResetPasswordView from "@/views/auth/ResetPasswordView.vue";
@@ -91,6 +92,11 @@ export const router = createRouter({
       meta: { requiresAuth: true, requiresEmailVerified: true },
     },
     {
+      path: "/admin/login",
+      name: "admin-login",
+      component: AdminLoginView,
+    },
+    {
       path: "/admin",
       name: "admin",
       component: AdminDashboardView,
@@ -117,6 +123,10 @@ router.beforeEach(async (to) => {
     await auth.bootstrap();
   }
 
+  if (to.meta.requiresAdmin && !auth.isAuthenticated) {
+    return { path: "/admin/login" };
+  }
+
   if (to.meta.requiresAuth && !auth.isAuthenticated) {
     return { path: "/login", query: { redirect: to.fullPath } };
   }
@@ -127,6 +137,10 @@ router.beforeEach(async (to) => {
 
   if (to.meta.requiresAdmin && auth.user?.role !== "ADMIN") {
     return { path: "/dashboard" };
+  }
+
+  if (to.name === "admin-login" && auth.isAuthenticated) {
+    return auth.user?.role === "ADMIN" ? { path: "/admin" } : { path: "/dashboard" };
   }
 
   if (to.meta.guestOnly && auth.isAuthenticated && auth.isEmailVerified) {

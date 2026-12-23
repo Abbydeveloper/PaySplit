@@ -31,8 +31,10 @@ async function onSubmit() {
       await router.push({ path: "/verify-email", query: { email: res.user.email } });
       return;
     }
-    const redirect = typeof route.query.redirect === "string" ? route.query.redirect : "/dashboard";
-    await router.push(redirect);
+    const rawRedirect = typeof route.query.redirect === "string" ? route.query.redirect : "/dashboard";
+    const safeRedirect =
+      rawRedirect.startsWith("/admin") && res.user.role !== "ADMIN" ? "/dashboard" : rawRedirect;
+    await router.push(safeRedirect);
   } catch (err) {
     errorMessage.value = err instanceof ApiError ? err.message : "Unable to sign in. Try again.";
   } finally {

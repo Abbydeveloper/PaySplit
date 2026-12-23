@@ -223,7 +223,11 @@ export async function resendVerificationEmail(email: string) {
   return { sent: true };
 }
 
-export async function loginUser(input: LoginInput, meta: RequestMeta) {
+export async function loginUser(
+  input: LoginInput,
+  meta: RequestMeta,
+  options?: { requireAdmin?: boolean }
+) {
   const user = await prisma.user.findUnique({ where: { email: input.email } });
   if (!user || user.deletedAt) {
     throw new AppError(401, "INVALID_CREDENTIALS", "Invalid email or password.");
@@ -242,10 +246,27 @@ export async function loginUser(input: LoginInput, meta: RequestMeta) {
     throw new AppError(401, "INVALID_CREDENTIALS", "Invalid email or password.");
   }
 
+  if (options?.requireAdmin && user.role !== "ADMIN") {
+    await recordAuditLog({
+      actorUserId: user.id,
+      actorRole: user.role,
+      action: "ADMIN_LOGIN_DENIED",
+      resourceType: "User",
+      resourceId: user.id,
+      ipAddress: meta.ipAddress,
+      userAgent: meta.userAgent,
+    });
+    throw new AppError(
+      403,
+      "ADMIN_REQUIRED",
+      "Administrator access required. This account does not have admin privileges."
+    );
+  }
+
   await recordAuditLog({
     actorUserId: user.id,
     actorRole: user.role,
-    action: "AUTH_LOGIN",
+    action: options?.requireAdmin ? "ADMIN_LOGIN" : "AUTH_LOGIN",
     resourceType: "User",
     resourceId: user.id,
     ipAddress: meta.ipAddress,
