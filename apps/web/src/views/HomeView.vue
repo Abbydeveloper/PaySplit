@@ -44,9 +44,9 @@ const mobileNavOpen = ref(false);
         </RouterLink>
 
         <nav class="hidden md:flex items-center gap-10 text-[14px] font-normal text-white/85">
-          <RouterLink to="/login" class="hover:text-white transition-colors">About PaySplit</RouterLink>
-          <RouterLink to="/login" class="hover:text-white transition-colors">Blog</RouterLink>
-          <RouterLink to="/login" class="hover:text-white transition-colors">Contact</RouterLink>
+          <RouterLink to="/#company" class="hover:text-white transition-colors">About PaySplit</RouterLink>
+          <RouterLink to="/#blog" class="hover:text-white transition-colors">Blog</RouterLink>
+          <RouterLink to="/#contact" class="hover:text-white transition-colors">Contact</RouterLink>
         </nav>
 
         <div class="hidden md:flex items-center gap-6 text-[14px] shrink-0">
@@ -84,13 +84,13 @@ const mobileNavOpen = ref(false);
         class="relative z-30 mb-4 rounded-2xl border border-white/10 bg-[#0A0F16]/95 p-5 backdrop-blur-md md:hidden"
       >
         <div class="flex flex-col gap-3.5 text-[15px] text-white/85">
-          <RouterLink to="/login" class="py-1 hover:text-white" @click="mobileNavOpen = false">
+          <RouterLink to="/#company" class="py-1 hover:text-white" @click="mobileNavOpen = false">
             About PaySplit
           </RouterLink>
-          <RouterLink to="/login" class="py-1 hover:text-white" @click="mobileNavOpen = false">
+          <RouterLink to="/#blog" class="py-1 hover:text-white" @click="mobileNavOpen = false">
             Blog
           </RouterLink>
-          <RouterLink to="/login" class="py-1 hover:text-white" @click="mobileNavOpen = false">
+          <RouterLink to="/#contact" class="py-1 hover:text-white" @click="mobileNavOpen = false">
             Contact
           </RouterLink>
           <div class="mt-2 flex flex-col gap-2.5 border-t border-white/10 pt-3.5">

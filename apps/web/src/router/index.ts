@@ -4,7 +4,9 @@ import AdminDashboardView from "@/views/AdminDashboardView.vue";
 import AnalyticsView from "@/views/AnalyticsView.vue";
 import DashboardView from "@/views/DashboardView.vue";
 import HomeView from "@/views/HomeView.vue";
+import MarketingView from "@/views/MarketingView.vue";
 import NotificationsView from "@/views/NotificationsView.vue";
+import SettingsView from "@/views/SettingsView.vue";
 import SplitRulesView from "@/views/SplitRulesView.vue";
 import TransactionsView from "@/views/TransactionsView.vue";
 import WalletsView from "@/views/WalletsView.vue";
@@ -18,8 +20,15 @@ import ProfileSetupView from "@/views/onboarding/ProfileSetupView.vue";
 
 export const router = createRouter({
   history: createWebHistory(),
+  scrollBehavior(to) {
+    if (to.hash) {
+      return { el: to.hash, behavior: "smooth" };
+    }
+    return { top: 0 };
+  },
   routes: [
-    { path: "/", name: "home", component: HomeView, meta: { guestOnly: true } },
+    { path: "/", name: "marketing", component: MarketingView, meta: { guestOnly: true } },
+    { path: "/app", name: "home", component: HomeView, meta: { guestOnly: true } },
     { path: "/login", name: "login", component: LoginView, meta: { guestOnly: true } },
     { path: "/register", name: "register", component: RegisterView, meta: { guestOnly: true } },
     { path: "/verify-email", name: "verify-email", component: VerifyEmailView },
@@ -42,10 +51,14 @@ export const router = createRouter({
       meta: { requiresAuth: true, requiresEmailVerified: true },
     },
     {
-      path: "/wallets",
-      name: "wallets",
+      path: "/destinations",
+      name: "destinations",
       component: WalletsView,
       meta: { requiresAuth: true, requiresEmailVerified: true },
+    },
+    {
+      path: "/wallets",
+      redirect: "/destinations",
     },
     {
       path: "/splits",
@@ -69,6 +82,12 @@ export const router = createRouter({
       path: "/notifications",
       name: "notifications",
       component: NotificationsView,
+      meta: { requiresAuth: true, requiresEmailVerified: true },
+    },
+    {
+      path: "/settings",
+      name: "settings",
+      component: SettingsView,
       meta: { requiresAuth: true, requiresEmailVerified: true },
     },
     {
