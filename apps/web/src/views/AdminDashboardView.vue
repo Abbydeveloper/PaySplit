@@ -555,7 +555,7 @@
         </div>
 
         <div v-if="loadingUserDetail" class="rounded-[16px] border border-[#EFEFEF] p-12 text-center text-[13px] text-[#8E95A2]">
-          Loading employee profile...
+          Loading user profile...
         </div>
 
         <template v-else-if="userDetail">
@@ -716,7 +716,7 @@
                       </td>
                     </tr>
                     <tr v-if="pagedSelectedUserLedger.length === 0">
-                      <td colspan="6" class="py-8 text-center text-[#8E95A2]">No transactions for this employee yet.</td>
+                      <td colspan="6" class="py-8 text-center text-[#8E95A2]">No transactions for this user yet.</td>
                     </tr>
                   </tbody>
                 </table>
