@@ -81,8 +81,8 @@ defineProps<{
       >
         <RouterLink
           v-if="!hideClose"
-          to="/"
-          aria-label="Close and return to home"
+          to="/app"
+          aria-label="Close and return to app"
           class="absolute right-6 top-6 inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#5F5F5F] hover:bg-[#F5F5F5] hover:text-[#111827] transition-colors"
         >
           <X class="h-5 w-5" />

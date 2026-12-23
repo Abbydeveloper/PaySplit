@@ -158,7 +158,7 @@ async function handleLogout() {
   try {
     await auth.logout();
     confirmSignOut.value = false;
-    await router.push("/login");
+    await router.push("/app");
   } finally {
     signingOut.value = false;
   }
