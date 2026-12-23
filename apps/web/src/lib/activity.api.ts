@@ -81,6 +81,65 @@ export interface AdminTransactionDto {
   createdAt: string;
 }
 
+export interface AdminUserDetailDto {
+  id: string;
+  role: "CUSTOMER" | "ADMIN";
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string | null;
+  countryCode: string | null;
+  kycStatus: KycStatus;
+  emailVerified: boolean;
+  createdAt: string;
+  salaryAccount: {
+    id: string;
+    accountNumber: string;
+    accountName: string;
+    bankName: string;
+    status: string;
+    balanceMinor: number;
+  } | null;
+  wallets: Array<{
+    id: string;
+    name: string;
+    category: string;
+    targetAmountMinor: number | null;
+    balanceMinor: number;
+  }>;
+  beneficiaries: Array<{
+    id: string;
+    name: string;
+    bankName: string;
+    accountNumber: string;
+    category: string;
+    isActive: boolean;
+  }>;
+  splitRules: Array<{
+    id: string;
+    name: string;
+    destinationType: string;
+    allocationType: string;
+    allocationValue: number;
+    priority: number;
+    isActive: boolean;
+  }>;
+}
+
+export interface AdminFailedPayoutDto {
+  id: string;
+  executionReference: string;
+  userId: string;
+  userEmail: string;
+  userName: string;
+  ruleName: string;
+  destinationType: string;
+  requestedAmountMinor: number;
+  retryCount: number;
+  failureReason: string;
+  createdAt: string;
+}
+
 function toQueryString(params: Record<string, string | number | undefined>) {
   const sp = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) {
@@ -141,12 +200,24 @@ export const activityApi = {
       body: JSON.stringify(payload),
     });
   },
-  adminKycOverride(userId: string, status: KycStatus) {
+  adminUserDetail(userId: string) {
+    return apiFetch<{ user: AdminUserDetailDto }>(`/admin/users/${userId}`);
+  },
+  adminFailedPayouts() {
+    return apiFetch<{ failedPayouts: AdminFailedPayoutDto[] }>("/admin/failed-payouts");
+  },
+  adminRetryFailedPayout(itemId: string) {
+    return apiFetch<{ item: { id: string; status: string; retryCount: number } }>(
+      `/admin/failed-payouts/${itemId}/retry`,
+      { method: "POST" }
+    );
+  },
+  adminKycOverride(userId: string, status: KycStatus, reason?: string) {
     return apiFetch<{ user: { id: string; kycStatus: KycStatus } }>(
       `/admin/users/${userId}/kyc-override`,
       {
         method: "POST",
-        body: JSON.stringify({ status }),
+        body: JSON.stringify(reason ? { status, reason } : { status }),
       }
     );
   },

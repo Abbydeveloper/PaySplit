@@ -5,7 +5,7 @@ import { recordAuditLog } from "../../lib/audit.js";
 import { AppError } from "../../lib/errors.js";
 import { prisma } from "../../lib/prisma.js";
 import { getAccountBalances, postSalaryDepositCredit } from "../ledger/ledger.service.js";
-import { executeSplitForUser } from "../splits/splits.service.js";
+import { executeSplitForUser, retryFailedSplitItem } from "../splits/splits.service.js";
 
 interface RequestMeta {
   ipAddress?: string;
@@ -259,4 +259,176 @@ export async function overrideUserKycStatus(
   });
 
   return updated;
+}
+
+export async function getAdminUserDetail(targetUserId: string) {
+  const user = await prisma.user.findUnique({
+    where: { id: targetUserId },
+    select: {
+      id: true,
+      role: true,
+      firstName: true,
+      lastName: true,
+      email: true,
+      phoneNumber: true,
+      countryCode: true,
+      kycStatus: true,
+      emailVerifiedAt: true,
+      createdAt: true,
+      salaryAccount: {
+        select: {
+          id: true,
+          accountNumber: true,
+          accountName: true,
+          bankName: true,
+          status: true,
+          ledgerAccountId: true,
+        },
+      },
+      wallets: {
+        where: { isArchived: false },
+        select: {
+          id: true,
+          name: true,
+          category: true,
+          targetAmountMinor: true,
+          ledgerAccountId: true,
+        },
+        orderBy: { createdAt: "desc" },
+      },
+      beneficiaries: {
+        where: { isArchived: false },
+        select: {
+          id: true,
+          name: true,
+          bankName: true,
+          accountNumber: true,
+          category: true,
+        },
+        orderBy: { createdAt: "desc" },
+      },
+      splitRules: {
+        select: {
+          id: true,
+          name: true,
+          destinationType: true,
+          allocationMethod: true,
+          allocationValue: true,
+          priority: true,
+          status: true,
+        },
+        orderBy: { priority: "asc" },
+      },
+    },
+  });
+
+  if (!user) throw new AppError(404, "USER_NOT_FOUND", "User not found.");
+
+  const ledgerIds = [
+    ...(user.salaryAccount ? [user.salaryAccount.ledgerAccountId] : []),
+    ...user.wallets.map((w) => w.ledgerAccountId),
+  ];
+  const balances = await getAccountBalances(ledgerIds);
+
+  return {
+    id: user.id,
+    role: user.role,
+    firstName: user.firstName,
+    lastName: user.lastName,
+    email: user.email,
+    phone: user.phoneNumber,
+    countryCode: user.countryCode,
+    kycStatus: user.kycStatus,
+    emailVerified: user.emailVerifiedAt !== null,
+    createdAt: user.createdAt,
+    salaryAccount: user.salaryAccount
+      ? {
+          id: user.salaryAccount.id,
+          accountNumber: user.salaryAccount.accountNumber,
+          accountName: user.salaryAccount.accountName,
+          bankName: user.salaryAccount.bankName,
+          status: user.salaryAccount.status,
+          balanceMinor: Number(balances.get(user.salaryAccount.ledgerAccountId) ?? 0n),
+        }
+      : null,
+    wallets: user.wallets.map((w) => ({
+      id: w.id,
+      name: w.name,
+      category: w.category,
+      targetAmountMinor: w.targetAmountMinor !== null ? Number(w.targetAmountMinor) : null,
+      balanceMinor: Number(balances.get(w.ledgerAccountId) ?? 0n),
+    })),
+    beneficiaries: user.beneficiaries.map((b) => ({
+      ...b,
+      isActive: true,
+    })),
+    splitRules: user.splitRules.map((r) => ({
+      id: r.id,
+      name: r.name,
+      destinationType: r.destinationType,
+      allocationType: r.allocationMethod,
+      allocationValue: Number(r.allocationValue),
+      priority: r.priority,
+      isActive: r.status === "ACTIVE",
+    })),
+  };
+}
+
+export async function listAdminFailedPayouts() {
+  const items = await prisma.splitExecutionItem.findMany({
+    where: { status: "FAILED" },
+    include: {
+      splitExecution: {
+        select: {
+          id: true,
+          reference: true,
+          userId: true,
+          user: { select: { firstName: true, lastName: true, email: true } },
+        },
+      },
+    },
+    orderBy: { createdAt: "desc" },
+    take: 50,
+  });
+
+  return items.map((item) => ({
+    id: item.id,
+    executionReference: item.splitExecution.reference,
+    userId: item.splitExecution.userId,
+    userEmail: item.splitExecution.user.email,
+    userName: `${item.splitExecution.user.firstName} ${item.splitExecution.user.lastName}`,
+    ruleName: item.ruleNameSnapshot,
+    destinationType: item.destinationType,
+    requestedAmountMinor: Number(item.requestedAmountMinor),
+    retryCount: item.retryCount,
+    failureReason: item.skipOrFailureReason ?? "Transfer failed",
+    createdAt: item.createdAt,
+  }));
+}
+
+export async function adminRetryFailedPayout(
+  adminUserId: string,
+  itemId: string,
+  meta: RequestMeta
+) {
+  const item = await prisma.splitExecutionItem.findUnique({
+    where: { id: itemId },
+    include: { splitExecution: { select: { userId: true } } },
+  });
+  if (!item) throw new AppError(404, "SPLIT_ITEM_NOT_FOUND", "Failed payout item not found.");
+
+  const result = await retryFailedSplitItem(item.splitExecution.userId, itemId, meta);
+
+  await recordAuditLog({
+    actorUserId: adminUserId,
+    actorRole: "ADMIN",
+    action: "ADMIN_PAYOUT_RETRIED",
+    resourceType: "SplitExecutionItem",
+    resourceId: itemId,
+    ipAddress: meta.ipAddress,
+    userAgent: meta.userAgent,
+    metadata: { targetUserId: item.splitExecution.userId, status: result.status },
+  });
+
+  return result;
 }

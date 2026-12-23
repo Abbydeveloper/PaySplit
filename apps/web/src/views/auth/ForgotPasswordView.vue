@@ -1,9 +1,13 @@
 <script setup lang="ts">
 import { Loader2 } from "lucide-vue-next";
-import { ref } from "vue";
+import { computed, ref } from "vue";
+import { useRoute } from "vue-router";
 import AuthLayout from "@/components/AuthLayout.vue";
 import { ApiError } from "@/lib/api";
 import { authApi } from "@/lib/auth.api";
+
+const route = useRoute();
+const loginPath = computed(() => (route.query.from === "admin" ? "/admin/login" : "/login"));
 
 const email = ref("");
 const submitting = ref(false);
@@ -36,7 +40,7 @@ async function onSubmit() {
 
       <div class="-mx-6 sm:-mx-9 mt-6 border-t border-[#EBEBEB] pt-6 px-6 sm:px-9">
         <RouterLink
-          to="/login"
+          :to="loginPath"
           class="inline-flex h-[48px] w-full items-center justify-center rounded-[10px] bg-[#33A7F5] px-4 text-[15px] font-medium text-white hover:bg-[#2986C4] transition-colors"
         >
           Back to Sign in
@@ -83,7 +87,7 @@ async function onSubmit() {
         <p class="mt-4 text-center text-[14px] text-[#5F5F5F]">
           Remember your password?
           <RouterLink
-            to="/login"
+            :to="loginPath"
             class="font-medium text-[#33A7F5] underline underline-offset-2 hover:text-[#2986C4] ml-1"
           >
             Sign in

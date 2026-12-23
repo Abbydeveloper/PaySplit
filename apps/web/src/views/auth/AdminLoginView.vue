@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Eye, EyeOff, Globe, Loader2 } from "lucide-vue-next";
+import { Eye, EyeOff, Globe, Loader2, X } from "lucide-vue-next";
 import { ref } from "vue";
 import { RouterLink, useRouter } from "vue-router";
 import BrandLogo from "@/components/BrandLogo.vue";
@@ -16,6 +16,7 @@ const rememberMe = ref(false);
 const showPassword = ref(false);
 const submitting = ref(false);
 const errorMessage = ref<string | null>(null);
+const legalModal = ref<"terms" | "privacy" | null>(null);
 
 async function onSubmit() {
   errorMessage.value = null;
@@ -125,7 +126,7 @@ async function onSubmit() {
               <span>Remember for 30 days</span>
             </label>
             <RouterLink
-              to="/forgot-password"
+              to="/forgot-password?from=admin"
               class="text-[13px] font-medium text-[#33A7F5] transition-colors hover:text-[#2986C4]"
             >
               Forgot password
@@ -150,8 +151,20 @@ async function onSubmit() {
     <footer class="border-t border-[#F2F4F7]">
       <div class="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-4 px-6 py-4 text-[12px] text-[#8A94A6] sm:px-10">
         <div class="flex items-center gap-5">
-          <span>Terms of Use</span>
-          <span>Privacy Policy</span>
+          <button
+            type="button"
+            class="cursor-pointer transition-colors hover:text-[#111827]"
+            @click="legalModal = 'terms'"
+          >
+            Terms of Use
+          </button>
+          <button
+            type="button"
+            class="cursor-pointer transition-colors hover:text-[#111827]"
+            @click="legalModal = 'privacy'"
+          >
+            Privacy Policy
+          </button>
         </div>
         <div class="inline-flex items-center gap-2">
           <Globe class="h-3.5 w-3.5" />
@@ -160,5 +173,43 @@ async function onSubmit() {
         </div>
       </div>
     </footer>
+
+    <!-- Legal Modal -->
+    <div
+      v-if="legalModal"
+      class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+      @click.self="legalModal = null"
+    >
+      <div class="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+        <div class="flex items-center justify-between">
+          <h2 class="text-[16px] font-semibold text-[#111827]">
+            {{ legalModal === "terms" ? "Admin Terms of Use" : "Admin Privacy Policy" }}
+          </h2>
+          <button
+            type="button"
+            class="cursor-pointer rounded-lg p-1.5 text-[#6B7280] hover:bg-[#F3F4F6]"
+            @click="legalModal = null"
+          >
+            <X class="h-4 w-4" />
+          </button>
+        </div>
+        <p class="mt-3 text-[13px] leading-relaxed text-[#4B5563]">
+          {{
+            legalModal === "terms"
+              ? "Access to the PaySplit Admin Portal is restricted to authorized personnel. Every KYC override, salary test pay-in, and payout retry is permanently recorded in the compliance audit log."
+              : "PaySplit processes customer identity and ledger records strictly for payment compliance, KYC verification, and salary automation. Admin access is role-gated and monitored."
+          }}
+        </p>
+        <div class="mt-5 flex justify-end">
+          <button
+            type="button"
+            class="cursor-pointer rounded-xl bg-[#111827] px-4 py-2 text-[13px] font-medium text-white hover:bg-[#1F2937]"
+            @click="legalModal = null"
+          >
+            Close
+          </button>
+        </div>
+      </div>
+    </div>
   </div>
 </template>

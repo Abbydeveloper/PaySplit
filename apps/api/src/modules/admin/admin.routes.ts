@@ -6,9 +6,12 @@ import {
 } from "../../middleware/auth.middleware.js";
 import {
   adminKycOverrideSchema,
+  adminRetryFailedPayout,
   adminTestPayinSchema,
   getAdminOverview,
+  getAdminUserDetail,
   initiateAdminTestPayin,
+  listAdminFailedPayouts,
   listAdminTransactions,
   listAdminUsers,
   overrideUserKycStatus,
@@ -53,6 +56,36 @@ adminRouter.post("/test-payin", async (req: AuthenticatedRequest, res, next) => 
       userAgent: req.get("user-agent"),
     });
     res.status(201).json(result);
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.get("/users/:id", async (req, res, next) => {
+  try {
+    const user = await getAdminUserDetail(String(req.params.id));
+    res.json({ user });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.get("/failed-payouts", async (_req, res, next) => {
+  try {
+    const failedPayouts = await listAdminFailedPayouts();
+    res.json({ failedPayouts });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.post("/failed-payouts/:id/retry", async (req: AuthenticatedRequest, res, next) => {
+  try {
+    const result = await adminRetryFailedPayout(req.user!.id, String(req.params.id), {
+      ipAddress: req.ip,
+      userAgent: req.get("user-agent"),
+    });
+    res.json({ item: result });
   } catch (err) {
     next(err);
   }
