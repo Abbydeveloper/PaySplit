@@ -74,6 +74,20 @@ export const accountsApi = {
       body: JSON.stringify(payload),
     });
   },
+  updateWallet(
+    id: string,
+    payload: {
+      name?: string;
+      category?: WalletCategory;
+      description?: string | null;
+      targetAmountMinor?: number | null;
+    }
+  ) {
+    return apiFetch<{ wallet: WalletDto }>(`/wallets/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    });
+  },
   archiveWallet(id: string) {
     return apiFetch<void>(`/wallets/${id}`, { method: "DELETE" });
   },
@@ -114,6 +128,19 @@ export const accountsApi = {
   }) {
     return apiFetch<{ beneficiary: BeneficiaryDto }>("/beneficiaries", {
       method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+  updateBeneficiary(
+    id: string,
+    payload: {
+      name?: string;
+      category?: BeneficiaryCategory;
+      narration?: string | null;
+    }
+  ) {
+    return apiFetch<{ beneficiary: BeneficiaryDto }>(`/beneficiaries/${id}`, {
+      method: "PATCH",
       body: JSON.stringify(payload),
     });
   },

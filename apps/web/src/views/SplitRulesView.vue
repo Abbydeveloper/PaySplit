@@ -2,7 +2,9 @@
 import { formatMinorUnits } from "@paysplit/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
 import {
+  Loader2,
   Pause,
+  Pencil,
   Play,
   Plus,
   RefreshCw,
@@ -15,6 +17,7 @@ import {
 import { computed, ref } from "vue";
 import { RouterLink } from "vue-router";
 import AppShell from "@/components/AppShell.vue";
+import SuccessCheckBadge from "@/components/SuccessCheckBadge.vue";
 import { accountsApi } from "@/lib/accounts.api";
 import { ApiError } from "@/lib/api";
 import { splitsApi, type SplitRuleDto } from "@/lib/splits.api";
@@ -22,6 +25,12 @@ import { splitsApi, type SplitRuleDto } from "@/lib/splits.api";
 const queryClient = useQueryClient();
 
 const showCreateModal = ref(false);
+const showRuleCreatedModal = ref(false);
+const editingRule = ref<SplitRuleDto | null>(null);
+const editRuleName = ref("");
+const editAllocationMethod = ref<"FIXED" | "PERCENTAGE">("FIXED");
+const editAllocationInput = ref("");
+const editPriority = ref(1);
 const searchText = ref("");
 const statusFilter = ref<"ALL" | "ACTIVE" | "PAUSED">("ALL");
 const errorBanner = ref("");
@@ -166,8 +175,8 @@ const createRuleMutation = useMutation({
     allocationInput.value = "";
     priority.value = 1;
     showCreateModal.value = false;
+    showRuleCreatedModal.value = true;
     errorBanner.value = "";
-    successBanner.value = "Split rule activated.";
     void queryClient.invalidateQueries({ queryKey: ["split-rules"] });
   },
   onError: (err) => {
@@ -197,17 +206,40 @@ const deleteRuleMutation = useMutation({
   },
 });
 
-const runNowMutation = useMutation({
-  mutationFn: () => splitsApi.runNow(),
+function openEditRuleModal(r: SplitRuleDto) {
+  editingRule.value = r;
+  editRuleName.value = r.name;
+  editAllocationMethod.value = r.allocationMethod;
+  editAllocationInput.value =
+    r.allocationMethod === "FIXED"
+      ? String(Math.round(Number(r.allocationValue) / 100))
+      : String(Number(r.allocationValue) / 100);
+  editPriority.value = r.priority;
+}
+
+const updateRuleMutation = useMutation({
+  mutationFn: () => {
+    if (!editingRule.value) throw new Error("No rule selected");
+    const numeric = Number(editAllocationInput.value);
+    if (!Number.isFinite(numeric) || numeric <= 0) {
+      throw new Error("Enter a valid positive allocation value.");
+    }
+    const value = Math.round(numeric * 100);
+    return splitsApi.updateRule(editingRule.value.id, {
+      name: editRuleName.value.trim(),
+      allocationMethod: editAllocationMethod.value,
+      allocationValue: value,
+      priority: editPriority.value,
+    });
+  },
   onSuccess: () => {
+    editingRule.value = null;
     errorBanner.value = "";
-    successBanner.value = "Manual split executed.";
-    void queryClient.invalidateQueries({ queryKey: ["split-executions"] });
-    void queryClient.invalidateQueries({ queryKey: ["salary-account"] });
-    void queryClient.invalidateQueries({ queryKey: ["wallets"] });
+    successBanner.value = "Split rule updated.";
+    void queryClient.invalidateQueries({ queryKey: ["split-rules"] });
   },
   onError: (err) => {
-    errorBanner.value = err instanceof ApiError ? err.message : "Could not execute split.";
+    errorBanner.value = err instanceof ApiError ? err.message : "Could not update split rule.";
   },
 });
 
@@ -238,15 +270,6 @@ const retryMutation = useMutation({
         </div>
 
         <div class="flex items-center gap-2.5">
-          <button
-            type="button"
-            :disabled="runNowMutation.isPending.value || activeRules.length === 0"
-            class="inline-flex items-center gap-1.5 rounded-xl border border-[#D6EDFD] bg-white px-4 py-2 text-xs font-semibold text-[#1F6493] hover:bg-[#EBF6FE] disabled:opacity-50 cursor-pointer"
-            @click="runNowMutation.mutate()"
-          >
-            <Play class="h-3.5 w-3.5" />
-            <span>{{ runNowMutation.isPending.value ? "Running..." : "Run Split Now" }}</span>
-          </button>
           <button
             type="button"
             class="inline-flex items-center gap-1.5 rounded-xl bg-[#33A7F5] px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-[#2986C4] cursor-pointer"
@@ -415,6 +438,14 @@ const retryMutation = useMutation({
                 </td>
                 <td class="py-3.5 text-right">
                   <div class="inline-flex items-center gap-1">
+                    <button
+                      type="button"
+                      class="rounded-lg p-1.5 text-[#7C7C7C] hover:bg-[#F5F5F5] hover:text-[#111827] cursor-pointer"
+                      title="Edit rule"
+                      @click="openEditRuleModal(r)"
+                    >
+                      <Pencil class="h-3.5 w-3.5" />
+                    </button>
                     <button
                       type="button"
                       class="rounded-lg p-1.5 text-[#7C7C7C] hover:bg-[#F5F5F5] hover:text-[#111827] cursor-pointer"
@@ -688,6 +719,147 @@ const retryMutation = useMutation({
             {{ createRuleMutation.isPending.value ? "Activating..." : "Activate Split Rule" }}
           </button>
         </form>
+      </div>
+    </div>
+
+    <!-- Edit Split Rule Modal -->
+    <div
+      v-if="editingRule"
+      class="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-[6px]"
+      @click.self="editingRule = null"
+    >
+      <div class="w-full max-w-md rounded-[24px] bg-white p-6 shadow-[0_24px_56px_rgba(16,24,40,0.2)]">
+        <div class="flex items-start justify-between">
+          <div>
+            <h3 class="text-[17px] font-semibold text-[#101828]">Edit Split Rule</h3>
+            <p class="mt-0.5 text-[12.5px] text-[#667085]">
+              Update rule priority, name, or allocation amount for {{ editingRule.destinationLabel }}.
+            </p>
+          </div>
+          <button
+            type="button"
+            class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#667085] hover:bg-[#F5F6F8] cursor-pointer"
+            @click="editingRule = null"
+          >
+            <X class="h-4 w-4" />
+          </button>
+        </div>
+
+        <form class="mt-5 space-y-4" @submit.prevent="updateRuleMutation.mutate()">
+          <div class="grid grid-cols-3 gap-3">
+            <div class="col-span-2">
+              <label class="block text-xs font-medium text-[#414141]">Rule Name *</label>
+              <input
+                v-model="editRuleName"
+                type="text"
+                required
+                class="mt-1.5 w-full rounded-xl border border-[#E1E1E1] px-3 py-2 text-xs text-[#111827] focus:border-[#33A7F5] focus:outline-none"
+              />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-[#414141]">Priority</label>
+              <select
+                v-model.number="editPriority"
+                class="mt-1.5 w-full rounded-xl border border-[#E1E1E1] bg-white px-3 py-2 text-xs text-[#111827] focus:border-[#33A7F5] focus:outline-none"
+              >
+                <option v-for="p in 10" :key="p" :value="p">{{ p }}</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-[#414141]">Allocation Method &amp; Value</label>
+            <div class="mt-1.5 grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                :class="[
+                  'rounded-xl border py-2 text-xs font-medium cursor-pointer',
+                  editAllocationMethod === 'FIXED'
+                    ? 'border-[#33A7F5] bg-[#EBF6FE]/60 text-[#1F6493]'
+                    : 'border-[#E1E1E1] text-[#667085]',
+                ]"
+                @click="editAllocationMethod = 'FIXED'"
+              >
+                Fixed Amount (₦)
+              </button>
+              <button
+                type="button"
+                :class="[
+                  'rounded-xl border py-2 text-xs font-medium cursor-pointer',
+                  editAllocationMethod === 'PERCENTAGE'
+                    ? 'border-[#33A7F5] bg-[#EBF6FE]/60 text-[#1F6493]'
+                    : 'border-[#E1E1E1] text-[#667085]',
+                ]"
+                @click="editAllocationMethod = 'PERCENTAGE'"
+              >
+                Percentage (%)
+              </button>
+            </div>
+            <input
+              v-model="editAllocationInput"
+              type="number"
+              required
+              min="1"
+              :max="editAllocationMethod === 'PERCENTAGE' ? 100 : undefined"
+              step="any"
+              class="mt-2 w-full rounded-xl border border-[#E1E1E1] px-3.5 py-2.5 text-sm text-[#111827] focus:border-[#33A7F5] focus:outline-none"
+            />
+          </div>
+
+          <div class="grid grid-cols-2 gap-3 pt-1">
+            <button
+              type="button"
+              class="inline-flex h-[44px] items-center justify-center rounded-xl border border-[#E4E7EC] text-xs font-semibold text-[#344054] cursor-pointer"
+              @click="editingRule = null"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              :disabled="updateRuleMutation.isPending.value"
+              class="inline-flex h-[44px] items-center justify-center gap-2 rounded-xl bg-[#33A7F5] text-xs font-semibold text-white hover:bg-[#2986C4] disabled:opacity-60 cursor-pointer"
+            >
+              <Loader2 v-if="updateRuleMutation.isPending.value" class="h-4 w-4 animate-spin" />
+              <span>Save Changes</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Figma Split Rule Created Confirmation Modal -->
+    <div
+      v-if="showRuleCreatedModal"
+      class="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-[6px]"
+      @click.self="showRuleCreatedModal = false"
+    >
+      <div class="w-full max-w-[380px] rounded-[24px] bg-white px-6 py-8 text-center shadow-[0_24px_56px_rgba(16,24,40,0.2)]">
+        <div class="mx-auto flex justify-center">
+          <SuccessCheckBadge />
+        </div>
+        <h3 class="mt-4 text-[18px] font-semibold text-[#101828]">Split Rule Created</h3>
+        <p class="mt-1.5 text-[13px] text-[#667085]">
+          Your split rule has been activated and will run automatically on your next payday.
+        </p>
+        <div class="mt-6 grid grid-cols-2 gap-3">
+          <button
+            type="button"
+            class="inline-flex h-[44px] items-center justify-center rounded-[12px] border border-[#E4E7EC] text-[13.5px] font-medium text-[#344054] hover:bg-[#F9FAFB] cursor-pointer"
+            @click="showRuleCreatedModal = false"
+          >
+            Close
+          </button>
+          <button
+            type="button"
+            class="inline-flex h-[44px] items-center justify-center rounded-[12px] bg-[#33A7F5] text-[13.5px] font-medium text-white hover:bg-[#2986C4] cursor-pointer"
+            @click="
+              showRuleCreatedModal = false;
+              showCreateModal = true;
+            "
+          >
+            Add Another
+          </button>
+        </div>
       </div>
     </div>
   </AppShell>
