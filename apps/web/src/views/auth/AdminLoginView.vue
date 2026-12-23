@@ -27,15 +27,14 @@ async function onSubmit() {
       password: password.value,
     });
     if (res.user.role !== "ADMIN") {
-      errorMessage.value =
-        "Administrator access required. This account does not have admin privileges.";
+      errorMessage.value = "You do not have access to sign in here.";
       return;
     }
     auth.setSession(res.user, res.accessToken);
     await router.push("/admin");
   } catch (err) {
     errorMessage.value =
-      err instanceof ApiError ? err.message : "Unable to sign in as administrator.";
+      err instanceof ApiError ? err.message : "Unable to sign in. Try again.";
   } finally {
     submitting.value = false;
   }
