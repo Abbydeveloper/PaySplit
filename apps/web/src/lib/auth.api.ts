@@ -13,6 +13,7 @@ export interface AuthUser {
   phoneNumber: string | null;
   expectedSalaryDay: number | null;
   kycStatus: KycStatus;
+  notificationPrefs?: Record<string, unknown>;
   createdAt: string;
 }
 
@@ -107,9 +108,21 @@ export const authApi = {
     countryCode?: string;
     phoneNumber?: string;
     expectedSalaryDay?: number | null;
+    notificationPrefs?: Record<string, unknown>;
   }) {
     return apiFetch<{ user: AuthUser }>("/auth/profile", {
       method: "PATCH",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  changePassword(payload: {
+    currentPassword: string;
+    newPassword: string;
+    confirmPassword: string;
+  }) {
+    return apiFetch<{ user: AuthUser }>("/auth/change-password", {
+      method: "POST",
       body: JSON.stringify(payload),
     });
   },
