@@ -43,34 +43,131 @@
             </button>
             <div
               v-if="showAlertsPopover"
-              class="absolute right-0 z-40 mt-2 w-80 rounded-[14px] border border-[#EAECF0] bg-white p-4 shadow-[0_12px_32px_rgba(16,24,40,0.12)]"
+              class="absolute right-0 z-40 mt-2 w-[380px] max-w-[92vw] rounded-[16px] border border-[#EAECF0] bg-white shadow-[0_16px_40px_rgba(16,24,40,0.14)]"
             >
-              <div class="flex items-center justify-between border-b border-[#F2F4F7] pb-3">
-                <p class="text-[13px] font-semibold">Admin Alerts</p>
-                <span class="text-[11px] text-[#8E95A2]">{{ alertBadgeCount }} pending</span>
+              <div class="flex items-center justify-between border-b border-[#F2F4F7] px-4 py-3.5">
+                <div class="flex items-center gap-2">
+                  <p class="text-[14px] font-semibold text-[#111827]">Notifications</p>
+                  <span
+                    v-if="unreadNotificationsCount > 0"
+                    class="rounded-full bg-[#EFF8FF] px-2 py-0.5 text-[11px] font-semibold text-[#33A7F5]"
+                  >
+                    {{ unreadNotificationsCount }} new
+                  </span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <button
+                    v-if="unreadNotificationsCount > 0"
+                    type="button"
+                    class="text-[11px] font-medium text-[#33A7F5] hover:underline"
+                    @click="markAllAlertsRead"
+                  >
+                    Mark all read
+                  </button>
+                  <button
+                    type="button"
+                    class="text-[12px] text-[#8E95A2] hover:text-[#111827]"
+                    @click="showAlertsPopover = false"
+                  >
+                    ✕
+                  </button>
+                </div>
               </div>
-              <div class="mt-3 space-y-2.5 text-[12px]">
+
+              <!-- Filter tabs -->
+              <div class="flex items-center gap-1 border-b border-[#F2F4F7] px-4 py-2 text-[11px]">
                 <button
+                  v-for="nf in alertFilterTabs"
+                  :key="nf.value"
                   type="button"
-                  class="flex w-full items-center justify-between rounded-[10px] bg-[#F8FAFC] px-3 py-2.5 text-left hover:bg-[#EFF8FF]"
-                  @click="openUsersFiltered('PENDING')"
+                  class="rounded-[7px] px-2.5 py-1 font-medium transition-colors"
+                  :class="alertFilter === nf.value ? 'bg-[#111827] text-white' : 'text-[#667085] hover:bg-[#F3F4F6] hover:text-[#111827]'"
+                  @click="alertFilter = nf.value"
                 >
-                  <div>
-                    <p class="font-medium">Pending KYC Reviews</p>
-                    <p class="text-[11px] text-[#8E95A2]">Compliance ID verification queue</p>
-                  </div>
-                  <span class="rounded-full bg-[#FEF3C7] px-2 py-0.5 text-[11px] font-semibold text-[#B45309]">{{ pendingKycCount }}</span>
+                  {{ nf.label }} ({{ nf.count }})
                 </button>
-                <button
-                  type="button"
-                  class="flex w-full items-center justify-between rounded-[10px] bg-[#F8FAFC] px-3 py-2.5 text-left hover:bg-[#FEF2F2]"
-                  @click="showAlertsPopover = false; goToTab('ledger')"
+              </div>
+
+              <!-- Individual actionable notifications -->
+              <div class="max-h-[380px] divide-y divide-[#F2F4F7] overflow-y-auto">
+                <div
+                  v-for="item in filteredAdminNotifications"
+                  :key="item.id"
+                  class="px-4 py-3.5 transition-colors hover:bg-[#F9FAFB]"
+                  :class="readAlertIds.has(item.id) ? 'bg-white' : 'bg-[#F8FBFF]'"
                 >
-                  <div>
-                    <p class="font-medium">Failed Payouts</p>
-                    <p class="text-[11px] text-[#8E95A2]">Retry queue in Full Ledger</p>
+                  <div class="flex items-start justify-between gap-2">
+                    <div class="min-w-0 flex-1">
+                      <div class="flex items-center gap-1.5">
+                        <span
+                          v-if="!readAlertIds.has(item.id)"
+                          class="h-2 w-2 shrink-0 rounded-full bg-[#33A7F5]"
+                        />
+                        <p class="truncate text-[12px] font-semibold text-[#111827]">{{ item.title }}</p>
+                      </div>
+                      <p class="mt-0.5 text-[11px] leading-relaxed text-[#667085]">{{ item.body }}</p>
+                      <p class="mt-1 text-[10px] text-[#9CA3AF]">{{ formatDateTime(item.createdAt) }}</p>
+                    </div>
+                    <span class="shrink-0 rounded-[6px] px-2 py-0.5 text-[10px] font-medium" :class="item.badgeClass">
+                      {{ item.badge }}
+                    </span>
                   </div>
-                  <span class="rounded-full bg-[#FEE2E2] px-2 py-0.5 text-[11px] font-semibold text-[#B91C1C]">{{ failedPayouts.length }}</span>
+
+                  <div class="mt-2.5 flex flex-wrap items-center gap-2">
+                    <button
+                      v-if="item.kind === 'KYC' && item.userId"
+                      type="button"
+                      class="rounded-[7px] bg-[#33A7F5] px-2.5 py-1 text-[11px] font-medium text-white hover:bg-[#1E95E6]"
+                      @click="openKycReviewFromAlert(item.id, item.userId)"
+                    >
+                      Review User →
+                    </button>
+                    <button
+                      v-if="item.kind === 'KYC' && item.userId"
+                      type="button"
+                      class="rounded-[7px] border border-[#BBF7D0] bg-[#ECFDF3] px-2.5 py-1 text-[11px] font-medium text-[#15803D] hover:bg-[#DCFCE7]"
+                      @click="approveKycFromAlert(item.id, item.userId)"
+                    >
+                      Approve KYC
+                    </button>
+                    <button
+                      v-if="item.kind === 'PAYOUT' && item.payoutId"
+                      type="button"
+                      class="rounded-[7px] bg-[#DC2626] px-2.5 py-1 text-[11px] font-medium text-white hover:bg-[#B91C1C]"
+                      @click="retryPayoutFromAlert(item.id, item.payoutId)"
+                    >
+                      Retry Payout
+                    </button>
+                    <button
+                      v-if="item.kind === 'PAYOUT'"
+                      type="button"
+                      class="rounded-[7px] border border-[#EAECF0] bg-white px-2.5 py-1 text-[11px] font-medium text-[#374151] hover:bg-[#F9FAFB]"
+                      @click="openLedgerFromAlert(item.id)"
+                    >
+                      View in Ledger
+                    </button>
+                    <button
+                      v-if="item.kind === 'SALARY' && item.tx"
+                      type="button"
+                      class="rounded-[7px] border border-[#EAECF0] bg-white px-2.5 py-1 text-[11px] font-medium text-[#374151] hover:bg-[#F9FAFB]"
+                      @click="openTxFromAlert(item.id, item.tx)"
+                    >
+                      View Receipt
+                    </button>
+                  </div>
+                </div>
+
+                <div v-if="filteredAdminNotifications.length === 0" class="px-4 py-10 text-center text-[12px] text-[#8E95A2]">
+                  All caught up — no notifications in this category.
+                </div>
+              </div>
+
+              <div class="flex items-center justify-between border-t border-[#F2F4F7] bg-[#FAFAFB] px-4 py-2.5 rounded-b-[16px] text-[11px]">
+                <button type="button" class="font-medium text-[#33A7F5] hover:underline" @click="openUsersFiltered('PENDING')">
+                  Pending KYC Queue
+                </button>
+                <button type="button" class="font-medium text-[#4B5563] hover:text-[#111827]" @click="showAlertsPopover = false; goToTab('ledger')">
+                  Full Ledger →
                 </button>
               </div>
             </div>
@@ -1421,7 +1518,117 @@ const salaryPayments = computed(() => ledger.value.filter((tx) => tx.type === "S
 const totalSalaryPaidMinor = computed(
   () => overview.value?.totalSalaryVolumeMinor ?? salaryPayments.value.reduce((sum, tx) => sum + tx.amountMinor, 0)
 );
-const alertBadgeCount = computed(() => pendingKycCount.value + failedPayouts.value.length);
+interface AdminNotificationItem {
+  id: string;
+  kind: "KYC" | "PAYOUT" | "SALARY";
+  title: string;
+  body: string;
+  badge: string;
+  badgeClass: string;
+  createdAt: string;
+  userId?: string;
+  payoutId?: string;
+  tx?: AdminTransactionDto;
+}
+
+const alertFilter = ref<"ALL" | "KYC" | "PAYOUT">("ALL");
+const readAlertIds = ref<Set<string>>(new Set());
+
+const adminNotifications = computed<AdminNotificationItem[]>(() => {
+  const kycAlerts: AdminNotificationItem[] = users.value
+    .filter((u) => isPendingKyc(u.kycStatus))
+    .map((u) => ({
+      id: `kyc:${u.id}`,
+      kind: "KYC",
+      title: `KYC Review Pending — ${u.firstName} ${u.lastName}`,
+      body: `${u.email} (${countryLabel(u.countryCode)}) is awaiting identity verification approval.`,
+      badge: kycLabel(u.kycStatus),
+      badgeClass: "bg-[#FEF3C7] text-[#B45309]",
+      createdAt: u.createdAt,
+      userId: u.id,
+    }));
+
+  const payoutAlerts: AdminNotificationItem[] = failedPayouts.value.map((p) => ({
+    id: `payout:${p.id}`,
+    kind: "PAYOUT",
+    title: `Failed Payout — ${p.userName}`,
+    body: `${p.ruleName} (${formatNaira(p.requestedAmountMinor)}) failed: ${p.failureReason}`,
+    badge: "Failed",
+    badgeClass: "bg-[#FEE2E2] text-[#B91C1C]",
+    createdAt: p.createdAt,
+    payoutId: p.id,
+  }));
+
+  const salaryAlerts: AdminNotificationItem[] = salaryPayments.value.slice(0, 4).map((tx) => ({
+    id: `salary:${tx.id}`,
+    kind: "SALARY",
+    title: `Salary Disbursed — ${tx.userName}`,
+    body: `${formatNaira(tx.amountMinor)} credited to ${tx.destinationLabel} (${tx.reference}).`,
+    badge: "Salary",
+    badgeClass: "bg-[#ECFDF3] text-[#15803D]",
+    createdAt: tx.createdAt,
+    tx,
+  }));
+
+  return [...payoutAlerts, ...kycAlerts, ...salaryAlerts];
+});
+
+const alertFilterTabs = computed(() => [
+  { label: "All", value: "ALL" as const, count: adminNotifications.value.length },
+  { label: "KYC", value: "KYC" as const, count: pendingKycCount.value },
+  { label: "Payouts", value: "PAYOUT" as const, count: failedPayouts.value.length },
+]);
+
+const filteredAdminNotifications = computed(() =>
+  alertFilter.value === "ALL"
+    ? adminNotifications.value
+    : adminNotifications.value.filter((item) => item.kind === alertFilter.value)
+);
+
+const unreadNotificationsCount = computed(
+  () => adminNotifications.value.filter((item) => !readAlertIds.value.has(item.id)).length
+);
+
+const alertBadgeCount = computed(() => unreadNotificationsCount.value);
+
+function markAlertRead(id: string) {
+  const next = new Set(readAlertIds.value);
+  next.add(id);
+  readAlertIds.value = next;
+}
+
+function markAllAlertsRead() {
+  readAlertIds.value = new Set(adminNotifications.value.map((item) => item.id));
+}
+
+async function openKycReviewFromAlert(alertId: string, userId: string) {
+  markAlertRead(alertId);
+  showAlertsPopover.value = false;
+  await openUserDetail(userId);
+  userDetailTab.value = "profile";
+}
+
+async function approveKycFromAlert(alertId: string, userId: string) {
+  markAlertRead(alertId);
+  await handleKycDecision({ userId, status: "APPROVED" });
+}
+
+async function retryPayoutFromAlert(alertId: string, payoutId: string) {
+  markAlertRead(alertId);
+  await handleRetryFailedPayout(payoutId);
+}
+
+function openLedgerFromAlert(alertId: string) {
+  markAlertRead(alertId);
+  showAlertsPopover.value = false;
+  goToTab("ledger");
+}
+
+function openTxFromAlert(alertId: string, tx: AdminTransactionDto) {
+  markAlertRead(alertId);
+  showAlertsPopover.value = false;
+  selectedTx.value = tx;
+}
 
 const filteredRecentUsers = computed(() => searchUsers(users.value, recentUserSearch.value).slice(0, RECENT_LIMIT));
 const filteredRecentPayments = computed(() =>
