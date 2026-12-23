@@ -5,6 +5,7 @@ import {
   ArrowRight,
   Bell,
   Check,
+  ChevronLeft,
   ChevronRight,
   Copy,
   Eye,
@@ -16,7 +17,7 @@ import {
   Wallet,
   X,
 } from "lucide-vue-next";
-import { computed, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { RouterLink } from "vue-router";
 import AppShell from "@/components/AppShell.vue";
 import { accountsApi } from "@/lib/accounts.api";
@@ -79,7 +80,66 @@ const wallets = computed(() => walletsQuery.data.value?.wallets ?? []);
 const rules = computed(() => rulesQuery.data.value?.rules ?? []);
 const activeRules = computed(() => rules.value.filter((r) => r.status === "ACTIVE"));
 const recentTransactions = computed(() => transactionsQuery.data.value?.transactions ?? []);
-const latestNotification = computed(() => notificationsQuery.data.value?.notifications?.[0] ?? null);
+const sliderNotifications = computed(() =>
+  (notificationsQuery.data.value?.notifications ?? []).slice(0, 5)
+);
+const activeNotificationIndex = ref(0);
+const notificationSliderPaused = ref(false);
+let notificationTouchStartX: number | null = null;
+let notificationTimer: ReturnType<typeof setInterval> | null = null;
+
+watch(
+  () => sliderNotifications.value.length,
+  (len) => {
+    if (len === 0) {
+      activeNotificationIndex.value = 0;
+    } else if (activeNotificationIndex.value >= len) {
+      activeNotificationIndex.value = 0;
+    }
+  }
+);
+
+const activeNotification = computed(
+  () => sliderNotifications.value[activeNotificationIndex.value] ?? null
+);
+
+function prevNotification() {
+  const len = sliderNotifications.value.length;
+  if (len <= 1) return;
+  activeNotificationIndex.value = (activeNotificationIndex.value - 1 + len) % len;
+}
+
+function nextNotification() {
+  const len = sliderNotifications.value.length;
+  if (len <= 1) return;
+  activeNotificationIndex.value = (activeNotificationIndex.value + 1) % len;
+}
+
+function onNotificationTouchStart(e: TouchEvent) {
+  notificationTouchStartX = e.changedTouches[0]?.clientX ?? null;
+}
+
+function onNotificationTouchEnd(e: TouchEvent) {
+  if (notificationTouchStartX === null) return;
+  const endX = e.changedTouches[0]?.clientX ?? notificationTouchStartX;
+  const delta = endX - notificationTouchStartX;
+  notificationTouchStartX = null;
+  if (Math.abs(delta) < 30) return;
+  if (delta < 0) nextNotification();
+  else prevNotification();
+}
+
+onMounted(() => {
+  notificationTimer = setInterval(() => {
+    if (!notificationSliderPaused.value && sliderNotifications.value.length > 1) {
+      nextNotification();
+    }
+  }, 6000);
+});
+
+onBeforeUnmount(() => {
+  if (notificationTimer) clearInterval(notificationTimer);
+});
 
 const totalWalletsMinor = computed(() =>
   wallets.value.reduce((acc, w) => acc + Number(w.balanceMinor), 0)
@@ -233,33 +293,79 @@ const cashFlowMonths = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug"];
           <p class="mt-1 text-xs text-slate-400">{{ todayFormatted }}</p>
         </div>
 
-        <!-- Center Glass Notification Card (exact Figma centerpiece) -->
+        <!-- Center Glass Notification Card (interactive Figma carousel) -->
         <div
           class="w-full max-w-md rounded-2xl border border-white/10 bg-white/[0.05] px-4 py-3.5 backdrop-blur-md"
+          @mouseenter="notificationSliderPaused = true"
+          @mouseleave="notificationSliderPaused = false"
+          @touchstart.passive="onNotificationTouchStart"
+          @touchend.passive="onNotificationTouchEnd"
         >
           <div class="flex items-center justify-between text-[11px]">
             <span class="inline-flex items-center gap-1.5 font-medium text-slate-300">
               <Bell class="h-3.5 w-3.5 text-[#33A7F5]" />
-              Notification
+              <span>{{ activeNotification?.title || "Notification" }}</span>
+              <span
+                v-if="activeNotification && !activeNotification.readAt"
+                class="h-1.5 w-1.5 rounded-full bg-[#33A7F5]"
+                aria-label="Unread"
+              />
             </span>
             <RouterLink
               to="/notifications"
-              class="inline-flex items-center gap-0.5 font-medium text-[#33A7F5] hover:text-[#5CB9F7]"
+              class="inline-flex shrink-0 items-center gap-0.5 font-medium text-[#33A7F5] hover:text-[#5CB9F7]"
             >
-              View
+              View more
               <ChevronRight class="h-3 w-3" />
             </RouterLink>
           </div>
-          <p class="mt-2 line-clamp-2 text-xs leading-relaxed text-slate-200">
+          <p class="mt-2 min-h-[38px] line-clamp-2 text-xs leading-relaxed text-slate-200">
             {{
-              latestNotification?.body ||
+              activeNotification?.body ||
               "Welcome to Paysplit — complete onboarding to activate your dedicated salary account and automated split rules."
             }}
           </p>
-          <div class="mt-3 flex items-center justify-center gap-1.5">
-            <span class="h-1 w-5 rounded-full bg-[#33A7F5]" />
-            <span class="h-1 w-1.5 rounded-full bg-white/25" />
-            <span class="h-1 w-1.5 rounded-full bg-white/25" />
+          <div class="mt-3 flex items-center justify-between gap-2">
+            <button
+              v-if="sliderNotifications.length > 1"
+              type="button"
+              aria-label="Previous notification"
+              class="inline-flex h-5 w-5 items-center justify-center rounded-full text-white/55 hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
+              @click="prevNotification"
+            >
+              <ChevronLeft class="h-3.5 w-3.5" />
+            </button>
+            <span v-else class="w-5" />
+
+            <div class="flex items-center justify-center gap-1.5">
+              <template v-if="sliderNotifications.length > 0">
+                <button
+                  v-for="(item, idx) in sliderNotifications"
+                  :key="item.id"
+                  type="button"
+                  :aria-label="`Show notification ${idx + 1} of ${sliderNotifications.length}`"
+                  :class="[
+                    'h-1.5 rounded-full transition-all cursor-pointer',
+                    idx === activeNotificationIndex
+                      ? 'w-5 bg-[#33A7F5]'
+                      : 'w-1.5 bg-white/25 hover:bg-white/50',
+                  ]"
+                  @click="activeNotificationIndex = idx"
+                />
+              </template>
+              <span v-else class="h-1.5 w-5 rounded-full bg-[#33A7F5]" />
+            </div>
+
+            <button
+              v-if="sliderNotifications.length > 1"
+              type="button"
+              aria-label="Next notification"
+              class="inline-flex h-5 w-5 items-center justify-center rounded-full text-white/55 hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
+              @click="nextNotification"
+            >
+              <ChevronRight class="h-3.5 w-3.5" />
+            </button>
+            <span v-else class="w-5" />
           </div>
         </div>
 
