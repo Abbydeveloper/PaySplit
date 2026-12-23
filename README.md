@@ -4,6 +4,26 @@ PaySplit is an automated salary-routing fintech application that receives a user
 
 ---
 
+## Live Links & Reviewer Credentials
+
+| Surface | URL |
+|---|---|
+| **Backend API (Render)** | https://paysplitapp.onrender.com |
+| **API Health Check** | https://paysplitapp.onrender.com/api/v1/health |
+| **OpenAPI / Swagger Docs** | https://paysplitapp.onrender.com/api/docs |
+| **Frontend Web (Vercel)** | *(Add your live Vercel URL here once deployed)* |
+
+**Key Frontend Routes:**
+- `/` — Marketing landing page
+- `/app` — Customer application entry (`/login`, `/register`, `/dashboard`, `/destinations`, `/splits`, `/transactions`, `/analytics`, `/notifications`, `/settings`)
+- `/admin/login` & `/admin` — Dedicated Admin Portal (Overview, Manage Users, Full Ledger, Settings)
+
+**Seeded Admin Credentials (`pnpm db:seed`):**
+- **Email:** `admin@paysplit.local`
+- **Password:** `AdminPass123!`
+
+---
+
 ## Architecture Overview
 
 PaySplit is structured as a pnpm TypeScript monorepo:
@@ -16,8 +36,10 @@ PaySplit/
 ├── packages/
 │   └── shared/       # Shared domain enums, types, and minor-unit formatters
 ├── docs/
-│   └── TOOL_CHOICES.md  # Required tool, sandbox, and architecture writeup
-└── render.yaml       # One-click Render deployment blueprint for the API
+│   ├── DESIGN_DECISIONS.md  # Engineering, ledger, security & UX design decisions
+│   └── TOOL_CHOICES.md      # Tool, sandbox, and architecture writeup
+├── vercel.json       # Root Vercel deployment configuration for apps/web
+└── render.yaml       # One-click Render deployment blueprint for apps/api
 ```
 
 ### Core Engineering Guarantees
@@ -129,6 +151,7 @@ Unit tests cover:
 
 ---
 
-## Tool-Choice Writeup
+## Documentation
 
-See [docs/TOOL_CHOICES.md](./docs/TOOL_CHOICES.md) for the full breakdown of languages, frameworks, payment/KYC/email sandboxes, and hosting platforms chosen and why.
+- [docs/DESIGN_DECISIONS.md](./docs/DESIGN_DECISIONS.md) — Architecture, double-entry ledger, split engine, security/RBAC, and UX design decisions.
+- [docs/TOOL_CHOICES.md](./docs/TOOL_CHOICES.md) — Full breakdown of languages, frameworks, payment/KYC/email sandboxes, and hosting platforms chosen and why.
