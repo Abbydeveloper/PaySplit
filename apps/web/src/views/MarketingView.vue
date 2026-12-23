@@ -151,22 +151,71 @@ function submitContact() {
          ================================================================ -->
     <section
       id="home"
-      class="relative flex min-h-[100svh] flex-col justify-between overflow-hidden"
-      style="
-        background:
-          linear-gradient(112deg, rgba(235, 239, 245, 0.92) 0%, rgba(244, 247, 251, 0.85) 38%, rgba(255, 255, 255, 0.98) 54%, rgba(232, 237, 244, 0.92) 72%, rgba(242, 245, 250, 0.96) 100%);
-      "
+      class="relative flex min-h-[100svh] flex-col justify-between overflow-hidden bg-[#ECEFF4]"
     >
-      <!-- Ambient Figma Studio Glows (Sky-Blue Bottom-Left & Deep Charcoal Shadow Bottom-Right) -->
+      <!-- Exact Figma Diagonal Studio Light Shafts & Silvery Shadow Backdrop -->
       <div
         aria-hidden="true"
-        class="pointer-events-none absolute -bottom-24 left-[6%] h-[420px] w-[520px] rounded-full opacity-75 blur-[90px]"
-        style="background: radial-gradient(circle, #38a9f7 0%, rgba(102, 192, 252, 0.45) 45%, rgba(255, 255, 255, 0) 75%)"
+        class="pointer-events-none absolute inset-0"
+        style="
+          background:
+            linear-gradient(
+              118deg,
+              #e3e8f0 0%,
+              #eef2f7 14%,
+              #ffffff 24%,
+              #e7ecf3 36%,
+              #f6f8fb 47%,
+              #dce3ec 56%,
+              #ffffff 64%,
+              #eef2f7 74%,
+              #dde3ec 88%,
+              #e8edf4 100%
+            );
+        "
+      />
+      <!-- Soft Diagonal Specular Studio Beam Overlay -->
+      <div
+        aria-hidden="true"
+        class="pointer-events-none absolute -top-24 left-[36%] h-[135%] w-[260px] rotate-[24deg] bg-gradient-to-r from-transparent via-white/90 to-transparent opacity-90 blur-[26px]"
       />
       <div
         aria-hidden="true"
-        class="pointer-events-none absolute -bottom-20 right-[12%] h-[380px] w-[480px] rounded-full opacity-60 blur-[90px]"
-        style="background: radial-gradient(circle, #181c22 0%, rgba(30, 36, 46, 0.45) 48%, rgba(255, 255, 255, 0) 78%)"
+        class="pointer-events-none absolute -top-32 left-[60%] h-[140%] w-[220px] rotate-[24deg] bg-gradient-to-r from-transparent via-white/85 to-transparent opacity-80 blur-[32px]"
+      />
+      <div
+        aria-hidden="true"
+        class="pointer-events-none absolute -top-20 left-[12%] h-[130%] w-[200px] rotate-[24deg] bg-gradient-to-r from-transparent via-white/75 to-transparent opacity-70 blur-[30px]"
+      />
+
+      <!-- Exact Figma Dual High-Contrast Studio Shadows Behind the 3 Cards -->
+      <!-- Left Vivid Sky-Blue Ambient Halo -->
+      <div
+        aria-hidden="true"
+        class="pointer-events-none absolute -bottom-16 left-[4%] h-[480px] w-[620px] rounded-full opacity-90 blur-[85px] sm:left-[10%]"
+        style="
+          background: radial-gradient(
+            ellipse at center,
+            rgba(38, 166, 255, 0.85) 0%,
+            rgba(86, 187, 255, 0.55) 42%,
+            rgba(160, 218, 255, 0.18) 68%,
+            rgba(255, 255, 255, 0) 82%
+          );
+        "
+      />
+      <!-- Right Deep Charcoal-Black Studio Shadow Bloom -->
+      <div
+        aria-hidden="true"
+        class="pointer-events-none absolute -bottom-10 right-[4%] h-[500px] w-[660px] rounded-full opacity-90 blur-[85px] sm:right-[10%]"
+        style="
+          background: radial-gradient(
+            ellipse at center,
+            rgba(12, 15, 20, 0.88) 0%,
+            rgba(24, 29, 38, 0.62) 40%,
+            rgba(45, 52, 64, 0.22) 66%,
+            rgba(255, 255, 255, 0) 82%
+          );
+        "
       />
 
       <!-- Transparent Floating Header (Matches Figma Top Bar Exactly) -->
