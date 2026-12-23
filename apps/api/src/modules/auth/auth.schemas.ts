@@ -67,6 +67,17 @@ export const resetPasswordSchema = z
     path: ["confirmPassword"],
   });
 
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z.string().min(1, "Current password is required"),
+    newPassword: passwordSchema,
+    confirmPassword: z.string(),
+  })
+  .refine((data) => data.newPassword === data.confirmPassword, {
+    message: "Passwords do not match",
+    path: ["confirmPassword"],
+  });
+
 const NIGERIA_PHONE_REGEX = /^(\+234[789][01]\d{8}|0[789][01]\d{8})$/;
 const E164_PHONE_REGEX = /^\+[1-9]\d{7,14}$/;
 
@@ -82,6 +93,7 @@ export const updateProfileSchema = z
       .optional(),
     phoneNumber: z.string().trim().min(7).max(20).optional(),
     expectedSalaryDay: z.number().int().min(1).max(31).nullable().optional(),
+    notificationPrefs: z.record(z.unknown()).optional(),
   })
   .superRefine((data, ctx) => {
     if (data.phoneNumber && data.countryCode === "NG") {

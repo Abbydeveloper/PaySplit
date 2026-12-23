@@ -11,6 +11,7 @@ import {
   requireEmailVerified,
 } from "../../middleware/auth.middleware.js";
 import {
+  changePasswordSchema,
   forgotPasswordSchema,
   loginSchema,
   registerSchema,
@@ -21,6 +22,7 @@ import {
   verifyEmailSchema,
 } from "./auth.schemas.js";
 import {
+  changeUserPassword,
   getCurrentUser,
   loginUser,
   logoutUser,
@@ -123,5 +125,22 @@ authRouter.patch(
     const input = updateProfileSchema.parse(req.body);
     const user = await updateUserProfile(req.user!.id, input, getRequestMeta(req));
     res.status(200).json({ user });
+  }
+);
+
+authRouter.post(
+  "/change-password",
+  authRateLimiter,
+  requireAuth,
+  requireEmailVerified,
+  async (req: AuthenticatedRequest, res) => {
+    const { currentPassword, newPassword } = changePasswordSchema.parse(req.body);
+    const result = await changeUserPassword(
+      req.user!.id,
+      currentPassword,
+      newPassword,
+      getRequestMeta(req)
+    );
+    res.status(200).json(result);
   }
 );

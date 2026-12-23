@@ -422,6 +422,21 @@ export async function updateUserProfile(
   input: UpdateProfileInput,
   meta: RequestMeta
 ) {
+  let mergedPrefs: Record<string, unknown> | undefined;
+  if (input.notificationPrefs !== undefined) {
+    const existing = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { notificationPrefs: true },
+    });
+    const currentPrefs =
+      existing?.notificationPrefs &&
+      typeof existing.notificationPrefs === "object" &&
+      !Array.isArray(existing.notificationPrefs)
+        ? (existing.notificationPrefs as Record<string, unknown>)
+        : {};
+    mergedPrefs = { ...currentPrefs, ...input.notificationPrefs };
+  }
+
   const user = await prisma.user.update({
     where: { id: userId },
     data: {
@@ -432,6 +447,7 @@ export async function updateUserProfile(
       ...(input.expectedSalaryDay !== undefined
         ? { expectedSalaryDay: input.expectedSalaryDay }
         : {}),
+      ...(mergedPrefs !== undefined ? { notificationPrefs: mergedPrefs as object } : {}),
     },
   });
 
@@ -447,4 +463,55 @@ export async function updateUserProfile(
   });
 
   return toPublicUser(user);
+}
+
+export async function changeUserPassword(
+  userId: string,
+  currentPassword: string,
+  newPassword: string,
+  meta: RequestMeta
+) {
+  const user = await prisma.user.findUnique({ where: { id: userId } });
+  if (!user || user.deletedAt) {
+    throw new AppError(404, "USER_NOT_FOUND", "User not found");
+  }
+
+  if (user.passwordHash.length > 0) {
+    const matches = await verifyPassword(currentPassword, user.passwordHash);
+    if (!matches) {
+      throw new AppError(400, "INVALID_PASSWORD", "Current password is incorrect.");
+    }
+  }
+
+  const passwordHash = await hashPassword(newPassword);
+  const currentPrefs =
+    user.notificationPrefs &&
+    typeof user.notificationPrefs === "object" &&
+    !Array.isArray(user.notificationPrefs)
+      ? (user.notificationPrefs as Record<string, unknown>)
+      : {};
+  const updatedPrefs = {
+    ...currentPrefs,
+    passwordUpdatedAt: new Date().toISOString(),
+  };
+
+  const updated = await prisma.user.update({
+    where: { id: userId },
+    data: {
+      passwordHash,
+      notificationPrefs: updatedPrefs as object,
+    },
+  });
+
+  await recordAuditLog({
+    actorUserId: updated.id,
+    actorRole: updated.role,
+    action: "AUTH_PASSWORD_CHANGED",
+    resourceType: "User",
+    resourceId: updated.id,
+    ipAddress: meta.ipAddress,
+    userAgent: meta.userAgent,
+  });
+
+  return { user: toPublicUser(updated) };
 }
