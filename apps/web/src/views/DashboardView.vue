@@ -83,7 +83,9 @@ const rules = computed(() => rulesQuery.data.value?.rules ?? []);
 const activeRules = computed(() => rules.value.filter((r) => r.status === "ACTIVE"));
 const recentTransactions = computed(() => transactionsQuery.data.value?.transactions ?? []);
 const sliderNotifications = computed(() =>
-  (notificationsQuery.data.value?.notifications ?? []).slice(0, 5)
+  (notificationsQuery.data.value?.notifications ?? [])
+    .filter((item) => !item.readAt)
+    .slice(0, 5)
 );
 const activeNotificationIndex = ref(0);
 const notificationSliderPaused = ref(false);
@@ -295,9 +297,10 @@ const cashFlowMonths = computed(() => {
           <p class="mt-1 text-xs text-slate-400">{{ todayFormatted }}</p>
         </div>
 
-        <!-- Center Glass Notification Card (interactive Figma carousel) -->
+        <!-- Center Glass Notification Card (only shown when unread notifications exist; compact Figma width) -->
         <div
-          class="w-full max-w-md rounded-2xl border border-white/10 bg-white/[0.05] px-4 py-3.5 backdrop-blur-md"
+          v-if="sliderNotifications.length > 0"
+          class="w-full max-w-[310px] rounded-2xl border border-white/10 bg-white/[0.05] px-4 py-3 backdrop-blur-md"
           @mouseenter="notificationSliderPaused = true"
           @mouseleave="notificationSliderPaused = false"
           @touchstart.passive="onNotificationTouchStart"
