@@ -1070,42 +1070,42 @@
         <div>
           <h1 class="text-[22px] font-semibold tracking-tight">Setting</h1>
           <p class="mt-1 text-[12px] text-[#8E95A2]">
-            <button type="button" class="hover:underline" @click="goToTab('overview')">Overview</button>
-            <span class="mx-1">/</span><span class="text-[#33A7F5]">Setting</span>
+            <button type="button" class="text-[#33A7F5] hover:underline" @click="goToTab('overview')">Dashboard</button>
+            <span class="mx-1.5 text-[#CBD5E1]">/</span><span>Setting</span>
           </p>
         </div>
 
-        <div class="rounded-[16px] border border-[#EAECF0] bg-[#F8F9FA] p-4">
-          <div class="grid gap-4 lg:grid-cols-[280px_1fr]">
-            <div class="flex flex-col self-start rounded-[14px] border border-[#EAECF0] bg-white p-5">
+        <div class="rounded-[18px] border border-[#F0F2F5] bg-white p-5">
+          <div class="grid gap-5 lg:grid-cols-[280px_1fr]">
+            <div class="flex flex-col self-start rounded-[14px] border border-[#E5F2FE] bg-gradient-to-br from-[#F0F8FF] to-[#F7FBFF] p-5">
               <div class="flex items-center gap-3">
                 <div class="flex h-12 w-12 items-center justify-center rounded-full bg-[#111827] text-[15px] font-semibold text-white">{{ adminInitials }}</div>
                 <div class="min-w-0">
-                  <p class="truncate text-[15px] font-semibold">{{ adminFullName }}</p>
+                  <p class="truncate text-[15px] font-semibold text-[#111827]">{{ adminFullName }}</p>
                   <p class="text-[12px] text-[#8E95A2]">Super Admin</p>
                 </div>
               </div>
-              <div class="mt-6 space-y-3 border-t border-[#F0F2F5] pt-4 text-[12px]">
+              <div class="mt-6 space-y-3 border-t border-[#E5F0FA] pt-4 text-[12px]">
                 <div class="flex items-center justify-between gap-2">
                   <span class="text-[#8E95A2]">Email ID</span>
-                  <span class="truncate font-medium">{{ auth.user?.email }}</span>
+                  <span class="truncate font-medium text-[#111827]">{{ auth.user?.email }}</span>
                 </div>
                 <div class="flex items-center justify-between gap-2">
                   <span class="text-[#8E95A2]">Joined</span>
-                  <span class="font-medium">{{ formatShortDate(auth.user?.createdAt) }}</span>
+                  <span class="font-medium text-[#111827]">{{ formatIsoDate(auth.user?.createdAt) }}</span>
                 </div>
               </div>
               <button
                 type="button"
-                class="mt-6 w-full rounded-[8px] border border-[#33A7F5] py-2.5 text-[13px] font-medium text-[#33A7F5] hover:bg-[#EFF8FF]"
+                class="mt-6 w-full rounded-[8px] border border-[#33A7F5] bg-white py-2.5 text-[13px] font-medium text-[#33A7F5] hover:bg-[#EFF8FF]"
                 @click="handleAdminLogout"
               >
                 Sign Out
               </button>
             </div>
 
-            <div class="space-y-4">
-              <form class="rounded-[14px] border border-[#EAECF0] bg-white" @submit.prevent="saveAdminProfile">
+            <div class="space-y-4 rounded-[16px] border border-[#F0F2F5] bg-[#FAFAFB] p-4">
+              <form class="rounded-[14px] border border-[#F0F2F5] bg-white" @submit.prevent="saveAdminProfile">
                 <h2 class="border-b border-[#F0F2F5] px-5 py-3.5 text-[14px] font-medium">Personal details</h2>
                 <div class="grid gap-4 p-5 sm:grid-cols-2">
                   <label class="block">
@@ -1364,8 +1364,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from "vue";
-import { useRouter } from "vue-router";
+import { computed, onMounted, reactive, ref, watch } from "vue";
+import { useRoute, useRouter } from "vue-router";
 import type { KycStatus } from "@paysplit/shared";
 import {
   ArrowDownLeft,
@@ -1443,14 +1443,44 @@ const kycFilters: { label: string; value: KycFilter }[] = [
   { label: "Rejected", value: "REJECTED" },
 ];
 
+const VALID_ADMIN_TABS: AdminTab[] = ["overview", "users", "settings", "ledger"];
+const VALID_SUB_TABS: UserDetailSubTab[] = ["transactions", "splits", "wallets", "beneficiaries", "profile"];
+
+const route = useRoute();
 const router = useRouter();
 const auth = useAuthStore();
 
-const activeTab = ref<AdminTab>("overview");
-const selectedUserId = ref<string | null>(null);
+function parseAdminTab(raw: unknown): AdminTab {
+  return typeof raw === "string" && VALID_ADMIN_TABS.includes(raw as AdminTab) ? (raw as AdminTab) : "overview";
+}
+function parseSubTab(raw: unknown): UserDetailSubTab {
+  return typeof raw === "string" && VALID_SUB_TABS.includes(raw as UserDetailSubTab)
+    ? (raw as UserDetailSubTab)
+    : "transactions";
+}
+
+const activeTab = ref<AdminTab>(parseAdminTab(route.query.tab));
+const selectedUserId = ref<string | null>(typeof route.query.user === "string" && route.query.user ? route.query.user : null);
 const userDetail = ref<AdminUserDetailDto | null>(null);
 const loadingUserDetail = ref(false);
-const userDetailTab = ref<UserDetailSubTab>("transactions");
+const userDetailTab = ref<UserDetailSubTab>(parseSubTab(route.query.sub));
+
+watch([activeTab, selectedUserId, userDetailTab], ([tab, uid, sub]) => {
+  const nextQuery: Record<string, string> = {};
+  if (tab !== "overview") nextQuery.tab = tab;
+  if (tab === "users" && uid) {
+    nextQuery.user = uid;
+    if (sub !== "transactions") nextQuery.sub = sub;
+  }
+  const current = route.query;
+  const same =
+    (current.tab ?? undefined) === nextQuery.tab &&
+    (current.user ?? undefined) === nextQuery.user &&
+    (current.sub ?? undefined) === nextQuery.sub;
+  if (!same) {
+    void router.replace({ query: nextQuery });
+  }
+});
 
 const overview = ref<AdminOverviewDto | null>(null);
 const users = ref<AdminUserDto[]>([]);
@@ -2124,5 +2154,11 @@ function txStatusBadge(status: string) {
 
 onMounted(() => {
   void loadAdminData();
+  if (activeTab.value === "users" && selectedUserId.value) {
+    const initialSub = userDetailTab.value;
+    void openUserDetail(selectedUserId.value).then(() => {
+      userDetailTab.value = initialSub;
+    });
+  }
 });
 </script>

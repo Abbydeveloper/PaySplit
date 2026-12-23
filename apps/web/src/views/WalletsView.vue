@@ -61,6 +61,21 @@ watch(
   }
 );
 
+watch([activeTab, selectedWalletId], ([tab, walletId]) => {
+  const nextQuery: Record<string, string> = {};
+  if (tab === "BENEFICIARY") {
+    nextQuery.tab = "beneficiaries";
+  } else if (walletId) {
+    nextQuery.wallet = walletId;
+  }
+  const same =
+    (route.query.tab ?? undefined) === nextQuery.tab &&
+    (route.query.wallet ?? undefined) === nextQuery.wallet;
+  if (!same) {
+    void router.replace({ query: nextQuery });
+  }
+});
+
 const errorBanner = ref("");
 const successBanner = ref("");
 const copiedAccount = ref(false);
