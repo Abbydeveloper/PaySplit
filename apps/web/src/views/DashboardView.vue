@@ -20,8 +20,9 @@ import {
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { RouterLink } from "vue-router";
 import AppShell from "@/components/AppShell.vue";
+import CompleteOnboardingModal from "@/components/CompleteOnboardingModal.vue";
 import { accountsApi } from "@/lib/accounts.api";
-import { activityApi } from "@/lib/activity.api";
+import { activityApi, type TransactionDto } from "@/lib/activity.api";
 import { splitsApi } from "@/lib/splits.api";
 import { useAuthStore } from "@/stores/auth.store";
 
@@ -29,6 +30,7 @@ const auth = useAuthStore();
 
 const hideBalance = ref(false);
 const showAccountModal = ref(false);
+const showOnboardingModal = ref(false);
 const copiedAccount = ref(false);
 const activitySearch = ref("");
 const activityFilter = ref<"ALL" | "WALLET" | "BENEFICIARY">("ALL");
@@ -202,14 +204,8 @@ const nextPaydayLabel = computed(() => {
 });
 
 const onboardingIncomplete = computed(
-  () => !auth.isKycApproved || !salaryAccount.value
+  () => !auth.isKycApproved || wallets.value.length === 0 || rules.value.length === 0
 );
-
-const onboardingLink = computed(() => {
-  if (!auth.user?.phoneNumber) return "/onboarding/profile";
-  if (!auth.isKycApproved) return "/onboarding/kyc";
-  return "/wallets";
-});
 
 const maskedSalaryNumber = computed(() => {
   const num = salaryAccount.value?.accountNumber;
@@ -268,7 +264,13 @@ async function exportCsv() {
   await activityApi.downloadStatementCsv();
 }
 
-const cashFlowMonths = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug"];
+const selectedActivityTx = ref<TransactionDto | null>(null);
+const cashFlowRange = ref<"CURRENT" | "3M" | "6M">("6M");
+const cashFlowMonths = computed(() => {
+  if (cashFlowRange.value === "CURRENT") return ["Wk 1", "Wk 2", "Wk 3", "Wk 4"];
+  if (cashFlowRange.value === "3M") return ["Oct", "Nov", "Dec"];
+  return ["Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+});
 </script>
 
 <template>
@@ -380,7 +382,7 @@ const cashFlowMonths = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug"];
             <Upload class="h-[18px] w-[18px]" :stroke-width="1.8" />
           </button>
           <RouterLink
-            to="/wallets"
+            to="/destinations"
             class="inline-flex h-[58px] items-center justify-center gap-2.5 rounded-[14px] border border-white/20 bg-[#33A7F5] px-7 text-[14px] font-medium text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_8px_24px_rgba(51,167,245,0.38)] hover:bg-[#2986C4] transition-colors"
           >
             <Plus class="h-[18px] w-[18px]" :stroke-width="2" />
@@ -410,14 +412,22 @@ const cashFlowMonths = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug"];
             </p>
           </div>
         </div>
-        <RouterLink
-          :to="onboardingLink"
-          class="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#33A7F5] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#2986C4] transition-colors"
+        <button
+          type="button"
+          class="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#33A7F5] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#2986C4] transition-colors cursor-pointer"
+          @click="showOnboardingModal = true"
         >
           <span>Complete Onboarding</span>
           <ArrowRight class="h-3.5 w-3.5" />
-        </RouterLink>
+        </button>
       </section>
+
+      <CompleteOnboardingModal
+        :open="showOnboardingModal"
+        :has-wallets="wallets.length > 0"
+        :has-rules="rules.length > 0"
+        @close="showOnboardingModal = false"
+      />
 
       <!-- 4-Column KPI Row (exact Figma structure) -->
       <section class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -450,7 +460,7 @@ const cashFlowMonths = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug"];
             </button>
             <RouterLink
               v-else
-              to="/wallets"
+              to="/destinations"
               class="font-medium text-[#33A7F5] hover:underline"
             >
               Provision Account
@@ -477,7 +487,7 @@ const cashFlowMonths = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug"];
 
         <!-- Col 3: Total In Wallets -->
         <RouterLink
-          to="/wallets"
+          to="/destinations"
           class="group flex flex-col justify-between rounded-2xl bg-[#F4F8FB] p-5 transition-colors hover:bg-[#EBF6FE]/80"
         >
           <div class="flex items-center justify-between">
@@ -548,9 +558,22 @@ const cashFlowMonths = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug"];
                 <span class="h-2 w-2 rounded-full bg-[#111827]" />
                 Beneficiaries
               </span>
-              <span class="rounded-lg border border-[#EBEBEB] bg-[#FBFBFB] px-2.5 py-1 text-[11px] font-medium text-[#414141]">
-                Current Cycle
-              </span>
+              <select
+                v-model="cashFlowRange"
+                aria-label="Cash flow timeframe"
+                class="rounded-lg border border-[#EBEBEB] bg-[#FBFBFB] px-2.5 py-1 text-[11px] font-medium text-[#414141] focus:border-[#33A7F5] focus:outline-none cursor-pointer"
+              >
+                <option value="6M">Last 6 Months</option>
+                <option value="3M">Last 3 Months</option>
+                <option value="CURRENT">Current Cycle</option>
+              </select>
+              <RouterLink
+                to="/analytics"
+                class="inline-flex items-center gap-0.5 text-[11px] font-medium text-[#33A7F5] hover:underline"
+              >
+                Analytics
+                <ChevronRight class="h-3 w-3" />
+              </RouterLink>
             </div>
           </div>
 
@@ -646,7 +669,7 @@ const cashFlowMonths = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug"];
 
           <div class="grid grid-cols-2 gap-3 border-t border-[#F2F2F2] pt-3">
             <RouterLink
-              to="/wallets"
+              to="/destinations"
               class="flex items-center justify-between rounded-xl bg-[#F7F9FB] px-3 py-2.5 hover:bg-[#EBF6FE]/70 transition-colors"
             >
               <div>
@@ -658,7 +681,7 @@ const cashFlowMonths = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug"];
               <ChevronRight class="h-3.5 w-3.5 text-[#9A9A9A]" />
             </RouterLink>
             <RouterLink
-              to="/wallets"
+              to="/destinations?tab=beneficiaries"
               class="flex items-center justify-between rounded-xl bg-[#F7F9FB] px-3 py-2.5 hover:bg-[#EBF6FE]/70 transition-colors"
             >
               <div>
@@ -732,7 +755,8 @@ const cashFlowMonths = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug"];
                 <tr
                   v-for="tx in filteredActivity"
                   :key="tx.id"
-                  class="hover:bg-[#FBFBFB] transition-colors"
+                  class="hover:bg-[#FBFBFB] transition-colors cursor-pointer"
+                  @click="selectedActivityTx = tx"
                 >
                   <td class="py-3 pr-3 font-medium text-[#111827]">
                     {{ tx.destinationLabel }}
@@ -779,7 +803,7 @@ const cashFlowMonths = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug"];
         <div class="flex flex-col justify-between rounded-2xl border border-[#EBEBEB] bg-white p-5 lg:col-span-4">
           <div class="flex items-center justify-between">
             <h2 class="text-sm font-semibold text-[#111827]">Wallets</h2>
-            <RouterLink to="/wallets" class="text-[#9A9A9A] hover:text-[#111827]">
+            <RouterLink to="/destinations" class="text-[#9A9A9A] hover:text-[#111827]">
               <ChevronRight class="h-4 w-4" />
             </RouterLink>
           </div>
@@ -790,7 +814,7 @@ const cashFlowMonths = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug"];
               You have no wallet to display yet. Create a wallet to start saving.
             </p>
             <RouterLink
-              to="/wallets"
+              to="/destinations"
               class="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-[#33A7F5] px-4 py-2 text-xs font-semibold text-white hover:bg-[#2986C4]"
             >
               Create Wallet
@@ -801,7 +825,7 @@ const cashFlowMonths = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug"];
             <RouterLink
               v-for="(w, idx) in wallets.slice(0, 4)"
               :key="w.id"
-              to="/wallets"
+              :to="`/destinations?wallet=${w.id}`"
               class="flex items-center justify-between rounded-xl border border-[#F2F2F2] bg-[#FBFBFB] px-3 py-2.5 hover:border-[#D6EDFD] hover:bg-[#F2F7FB] transition-colors"
             >
               <div class="flex items-center gap-3 min-w-0">
@@ -881,6 +905,75 @@ const cashFlowMonths = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug"];
           >
             Done
           </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Top-Right Transaction Receipt Modal -->
+    <div
+      v-if="selectedActivityTx"
+      class="fixed inset-0 z-50 bg-black/40 backdrop-blur-[6px]"
+      @click.self="selectedActivityTx = null"
+    >
+      <div class="mx-auto flex max-w-[1280px] justify-end px-4 pt-[30px] sm:px-6 lg:px-8">
+        <div
+          class="w-full max-w-[460px] overflow-hidden rounded-[20px] bg-white shadow-[0_24px_56px_rgba(16,24,40,0.18)]"
+        >
+          <div class="flex items-center justify-between border-b border-[#F0F2F5] px-6 py-5">
+            <h3 class="text-[18px] font-medium text-[#101828]">Transaction Details</h3>
+            <button
+              type="button"
+              class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#667085] hover:bg-[#F5F6F8] cursor-pointer"
+              @click="selectedActivityTx = null"
+            >
+              <X class="h-5 w-5" />
+            </button>
+          </div>
+          <div class="bg-[#F7FAFC] p-5">
+            <div class="overflow-hidden rounded-[16px] border border-[#F0F2F5] bg-white">
+              <div class="border-b border-[#F0F2F5] px-6 py-7 text-center">
+                <p class="text-[13px] text-[#667085]">Total Disbursed Amount</p>
+                <p class="mt-2 text-[34px] font-bold text-[#101828] tabular-nums">
+                  {{ formatNgn(selectedActivityTx.amountMinor) }}
+                </p>
+                <span
+                  class="mt-3 inline-flex rounded-[6px] bg-[#ECFDF3] px-3 py-1 text-[12px] font-medium text-[#16A34A]"
+                >
+                  {{ selectedActivityTx.status === "SUCCESS" ? "Success" : selectedActivityTx.status }}
+                </span>
+              </div>
+              <div class="space-y-3.5 px-6 py-5 text-[14px]">
+                <div class="flex justify-between gap-4">
+                  <span class="text-[#667085]">Recipient / Destination</span>
+                  <span class="font-semibold text-[#101828]">
+                    {{ selectedActivityTx.destinationLabel || selectedActivityTx.description }}
+                  </span>
+                </div>
+                <div class="flex justify-between gap-4">
+                  <span class="text-[#667085]">Date</span>
+                  <span class="font-semibold text-[#101828]">
+                    {{ formatDateShort(selectedActivityTx.createdAt) }}
+                  </span>
+                </div>
+                <div class="flex justify-between gap-4">
+                  <span class="text-[#667085]">Settlement Reference</span>
+                  <span class="font-mono text-[13px] font-semibold text-[#101828]">
+                    Ref: {{ selectedActivityTx.reference }}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="flex justify-end bg-white px-6 py-4">
+            <button
+              type="button"
+              class="inline-flex items-center gap-2 rounded-[10px] px-3 py-2 text-[14px] font-semibold text-[#101828] hover:bg-[#F5F6F8] cursor-pointer"
+              @click="activityApi.downloadReceiptPdf(selectedActivityTx.id)"
+            >
+              <Download class="h-4 w-4" />
+              <span>Export</span>
+            </button>
+          </div>
         </div>
       </div>
     </div>
