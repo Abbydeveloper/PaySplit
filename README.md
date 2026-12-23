@@ -11,7 +11,7 @@ PaySplit is an automated salary-routing fintech application that receives a user
 | **Backend API (Render)** | https://paysplitapp.onrender.com |
 | **API Health Check** | https://paysplitapp.onrender.com/api/v1/health |
 | **OpenAPI / Swagger Docs** | https://paysplitapp.onrender.com/api/docs |
-| **Frontend Web (Vercel)** | *(Add your live Vercel URL here once deployed)* |
+| **Frontend Web (Vercel)** | https://paysplitapp-nine.vercel.app |
 
 **Key Frontend Routes:**
 - `/` — Marketing landing page
