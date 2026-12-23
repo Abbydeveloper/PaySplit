@@ -182,7 +182,7 @@
               <ChevronRight class="h-4 w-4 text-[#6B7280]" />
             </div>
             <p class="mt-5 text-[26px] font-semibold">{{ formatNaira(totalSalaryPaidMinor) }}</p>
-            <p class="mt-2 text-[11px] text-[#8E95A2]">disbursed to {{ overview?.activeSalaryAccounts ?? 0 }} employees</p>
+            <p class="mt-2 text-[11px] text-[#8E95A2]">Disbursed to {{ overview?.activeSalaryAccounts ?? 0 }} employees</p>
           </button>
         </div>
 
@@ -309,8 +309,8 @@
         <div>
           <h1 class="text-[22px] font-semibold tracking-tight">Users</h1>
           <p class="mt-1 text-[12px] text-[#8E95A2]">
-            <button type="button" class="hover:underline" @click="goToTab('overview')">Overview</button>
-            <span class="mx-1">/</span><span class="text-[#33A7F5]">Manage users</span>
+            <button type="button" class="text-[#33A7F5] hover:underline" @click="goToTab('overview')">Dashboard</button>
+            <span class="mx-1.5 text-[#CBD5E1]">/</span><span>Manage Users</span>
           </p>
         </div>
 
@@ -449,11 +449,11 @@
         <div>
           <h1 class="text-[22px] font-semibold tracking-tight">Users</h1>
           <p class="mt-1 text-[12px] text-[#8E95A2]">
-            <button type="button" class="hover:underline" @click="goToTab('overview')">Overview</button>
-            <span class="mx-1">/</span>
-            <button type="button" class="hover:underline" @click="closeUserDetail">Manage users</button>
-            <span class="mx-1">/</span>
-            <span class="text-[#33A7F5]">{{ userDetail ? `${userDetail.firstName} ${userDetail.lastName}` : "Loading" }}</span>
+            <button type="button" class="text-[#33A7F5] hover:underline" @click="goToTab('overview')">Dashboard</button>
+            <span class="mx-1.5 text-[#CBD5E1]">/</span>
+            <button type="button" class="text-[#33A7F5] hover:underline" @click="closeUserDetail">Manage Users</button>
+            <span class="mx-1.5 text-[#CBD5E1]">/</span>
+            <span>{{ userDetail ? `${userDetail.firstName} ${userDetail.lastName}` : "Loading" }}</span>
           </p>
         </div>
 
@@ -462,20 +462,23 @@
         </div>
 
         <template v-else-if="userDetail">
-          <div class="flex flex-wrap items-center justify-between gap-4">
-            <div class="flex items-center gap-3.5">
-              <div class="flex h-12 w-12 items-center justify-center rounded-full bg-[#111827] text-[15px] font-semibold text-white">
+          <!-- Soft Gray Identity Banner Card (Exact Figma) -->
+          <div class="flex flex-wrap items-center justify-between gap-4 rounded-[16px] bg-[#F8F9FA] px-6 py-5">
+            <div class="flex items-center gap-4">
+              <div class="flex h-14 w-14 items-center justify-center rounded-full bg-[#111827] text-[16px] font-semibold text-white">
                 {{ userDetail.firstName[0] }}{{ userDetail.lastName[0] }}
               </div>
               <div>
-                <div class="flex items-center gap-2">
-                  <h2 class="text-[18px] font-semibold">{{ userDetail.firstName }} {{ userDetail.lastName }}</h2>
-                  <span class="rounded-[6px] px-2 py-0.5 text-[11px] font-medium" :class="kycBadgeClass(userDetail.kycStatus)">
-                    {{ kycStateLabel(userDetail.kycStatus) }}
+                <div class="flex items-center gap-2.5">
+                  <h2 class="text-[20px] font-semibold text-[#111827]">{{ userDetail.firstName }} {{ userDetail.lastName }}</h2>
+                  <span class="rounded-[6px] px-2.5 py-0.5 text-[11px] font-medium" :class="kycBadgeClass(userDetail.kycStatus)">
+                    {{ kycLabel(userDetail.kycStatus) }}
                   </span>
                 </div>
-                <p class="mt-0.5 text-[12px] text-[#8E95A2]">
-                  {{ userDetail.email }} · {{ countryLabel(userDetail.countryCode) }} · Joined {{ formatShortDate(userDetail.createdAt) }}
+                <p class="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-[#667085]">
+                  <span>{{ userDetail.email }}</span>
+                  <span>Country: {{ countryLabel(userDetail.countryCode) }}</span>
+                  <span>Joined: {{ formatIsoDate(userDetail.createdAt) }}</span>
                 </p>
               </div>
             </div>
@@ -491,7 +494,7 @@
               <button
                 v-if="userDetail.kycStatus !== 'REJECTED'"
                 type="button"
-                class="rounded-[8px] border border-[#FECACA] px-3.5 py-2 text-[12px] font-medium text-[#DC2626] hover:bg-[#FEF2F2]"
+                class="rounded-[8px] border border-[#FECACA] bg-white px-3.5 py-2 text-[12px] font-medium text-[#DC2626] hover:bg-[#FEF2F2]"
                 @click="openRejectKycModal(userDetail)"
               >
                 Reject KYC
@@ -507,166 +510,425 @@
             </div>
           </div>
 
+          <!-- 4 Soft Ice-Blue KPI Cards (Exact Figma Headings & Subheadings) -->
           <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <button type="button" :class="kpiCardClass" @click="userDetailTab = 'wallets'">
               <div class="flex items-center justify-between text-[12px] text-[#374151]">
-                <span>Active Wallets</span><ChevronRight class="h-3.5 w-3.5 text-[#6B7280]" />
+                <span>Active Wallet</span><ChevronRight class="h-3.5 w-3.5 text-[#6B7280]" />
               </div>
-              <p class="mt-3 text-[24px] font-semibold">{{ userDetail.wallets.length }}</p>
-              <p class="mt-1 text-[11px] text-[#8E95A2]">Total balance {{ formatNaira(userWalletTotalMinor) }}</p>
+              <p class="mt-4 text-[24px] font-semibold text-[#111827]">{{ userDetail.wallets.length }}</p>
+              <p class="mt-1.5 text-[11px] text-[#8E95A2]">Cumulative balance: {{ formatNgnDecimal(userWalletTotalMinor) }}</p>
             </button>
             <button type="button" :class="kpiCardClass" @click="userDetailTab = 'beneficiaries'">
               <div class="flex items-center justify-between text-[12px] text-[#374151]">
                 <span>Saved Beneficiaries</span><ChevronRight class="h-3.5 w-3.5 text-[#6B7280]" />
               </div>
-              <p class="mt-3 text-[24px] font-semibold">{{ userDetail.beneficiaries.length }}</p>
-              <p class="mt-1 text-[11px] text-[#8E95A2]">Verified recipients</p>
+              <p class="mt-4 text-[24px] font-semibold text-[#111827]">{{ userDetail.beneficiaries.length }}</p>
+              <p class="mt-1.5 text-[11px] text-[#8E95A2]">Across {{ beneficiaryCategoryCount }} categories</p>
             </button>
             <button type="button" :class="kpiCardClass" @click="userDetailTab = 'splits'">
               <div class="flex items-center justify-between text-[12px] text-[#374151]">
-                <span>Active Split Rules</span><ChevronRight class="h-3.5 w-3.5 text-[#6B7280]" />
+                <span>Active Split Rule</span><ChevronRight class="h-3.5 w-3.5 text-[#6B7280]" />
               </div>
-              <p class="mt-3 text-[24px] font-semibold">{{ activeUserRulesCount }}</p>
-              <p class="mt-1 text-[11px] text-[#8E95A2]">of {{ userDetail.splitRules.length }} configured</p>
+              <p class="mt-4 text-[24px] font-semibold text-[#111827]">{{ activeUserRulesCount }}</p>
+              <p class="mt-1.5 text-[11px] text-[#8E95A2]">&nbsp;</p>
             </button>
             <button type="button" :class="kpiCardClass" @click="userDetailTab = 'profile'">
               <div class="flex items-center justify-between text-[12px] text-[#374151]">
-                <span>Salary Account Balance</span><ChevronRight class="h-3.5 w-3.5 text-[#6B7280]" />
+                <span>Expected Salary Date</span><ChevronRight class="h-3.5 w-3.5 text-[#6B7280]" />
               </div>
-              <p class="mt-3 text-[22px] font-semibold">{{ formatNaira(userDetail.salaryAccount?.balanceMinor ?? 0) }}</p>
-              <p class="mt-1 text-[11px] text-[#8E95A2]">{{ userDetail.salaryAccount?.bankName || "Not provisioned" }}</p>
+              <p class="mt-4 text-[22px] font-semibold text-[#111827]">25th of month</p>
+              <p class="mt-1.5 text-[11px] text-[#8E95A2]">&nbsp;</p>
             </button>
           </div>
 
-          <div class="flex flex-wrap gap-6 border-b border-[#EAECF0]">
-            <button
-              v-for="sub in userDetailTabs"
-              :key="sub.id"
-              type="button"
-              class="relative pb-3 text-[13px]"
-              :class="userDetailTab === sub.id ? 'font-semibold text-[#111827]' : 'text-[#8E95A2] hover:text-[#111827]'"
-              @click="userDetailTab = sub.id"
-            >
-              {{ sub.label }}
-              <span v-if="userDetailTab === sub.id" class="absolute inset-x-0 bottom-0 h-[2px] rounded-full bg-[#33A7F5]" />
-            </button>
-          </div>
-
-          <div v-if="userDetailTab === 'transactions'" class="rounded-[14px] border border-[#EFEFEF] bg-white p-5">
-            <h3 class="mb-4 text-[14px] font-medium">Financial Activity</h3>
-            <div class="overflow-x-auto">
-              <table class="w-full text-left text-[12px]">
-                <thead>
-                  <tr class="border-b border-[#F2F4F7] text-[11px] text-[#8E95A2]">
-                    <th class="pb-2.5 pr-4 font-normal">Reference</th>
-                    <th class="pb-2.5 pr-4 font-normal">Destination</th>
-                    <th class="pb-2.5 pr-4 font-normal">Type</th>
-                    <th class="pb-2.5 pr-4 font-normal">Date</th>
-                    <th class="pb-2.5 pr-4 font-normal">Status</th>
-                    <th class="pb-2.5 text-right font-normal">Amount</th>
-                  </tr>
-                </thead>
-                <tbody class="divide-y divide-[#F5F6F8]">
-                  <tr v-for="tx in selectedUserLedger" :key="tx.id" class="cursor-pointer hover:bg-[#F9FAFB]" @click="selectedTx = tx">
-                    <td class="py-3 pr-4 text-[11px] text-[#374151]">{{ shortRef(tx.reference) }}</td>
-                    <td class="py-3 pr-4 text-[#4B5563]">{{ tx.destinationLabel }}</td>
-                    <td class="py-3 pr-4 text-[#4B5563]">{{ txTypeLabel(tx.type) }}</td>
-                    <td class="py-3 pr-4 text-[#4B5563]">{{ formatShortDate(tx.createdAt) }}</td>
-                    <td class="py-3 pr-4">
-                      <span class="inline-flex rounded-[6px] px-2 py-0.5 text-[11px] font-medium" :class="txStatusBadge(tx.status)">{{ txStatusLabel(tx.status) }}</span>
-                    </td>
-                    <td class="py-3 text-right font-medium text-[#33A7F5]">{{ formatNaira(tx.amountMinor) }}</td>
-                  </tr>
-                  <tr v-if="selectedUserLedger.length === 0">
-                    <td colspan="6" class="py-8 text-center text-[#8E95A2]">No transactions for this employee yet.</td>
-                  </tr>
-                </tbody>
-              </table>
+          <!-- Soft Gray Pill Sub-Navbar (Exact Figma: Transactions | Split | Wallets | Beneficiary | Profile & Verification) -->
+          <div>
+            <div class="inline-flex flex-wrap items-center gap-1 rounded-[10px] bg-[#F5F6F8] p-1">
+              <button
+                v-for="sub in userDetailTabs"
+                :key="sub.id"
+                type="button"
+                class="rounded-[8px] px-3.5 py-1.5 text-[12px] transition-colors"
+                :class="
+                  userDetailTab === sub.id
+                    ? 'bg-[#E8EAEE] font-semibold text-[#111827]'
+                    : 'font-normal text-[#8E95A2] hover:text-[#111827]'
+                "
+                @click="userDetailTab = sub.id"
+              >
+                {{ sub.label }}
+              </button>
             </div>
           </div>
 
-          <div v-else-if="userDetailTab === 'splits'" class="rounded-[14px] border border-[#EFEFEF] bg-white p-5">
-            <h3 class="mb-4 text-[14px] font-medium">All Split Rules</h3>
-            <div class="overflow-x-auto">
-              <table class="w-full text-left text-[12px]">
-                <thead>
-                  <tr class="border-b border-[#F2F4F7] text-[11px] text-[#8E95A2]">
-                    <th class="pb-2.5 pr-4 font-normal">Rule Name</th>
-                    <th class="pb-2.5 pr-4 font-normal">Destination</th>
-                    <th class="pb-2.5 pr-4 font-normal">Allocation</th>
-                    <th class="pb-2.5 pr-4 font-normal">Priority</th>
-                    <th class="pb-2.5 text-right font-normal">Status</th>
-                  </tr>
-                </thead>
-                <tbody class="divide-y divide-[#F5F6F8]">
-                  <tr v-for="rule in userDetail.splitRules" :key="rule.id">
-                    <td class="py-3 pr-4 font-medium">{{ rule.name }}</td>
-                    <td class="py-3 pr-4 text-[#4B5563]">{{ rule.destinationType }}</td>
-                    <td class="py-3 pr-4 text-[#4B5563]">{{ formatAllocation(rule) }}</td>
-                    <td class="py-3 pr-4 text-[#4B5563]">{{ rule.priority }}</td>
-                    <td class="py-3 text-right">
-                      <span
-                        class="inline-flex rounded-[6px] px-2 py-0.5 text-[11px] font-medium"
-                        :class="rule.isActive ? 'bg-[#ECFDF3] text-[#15803D]' : 'bg-[#F3F4F6] text-[#6B7280]'"
-                      >
-                        {{ rule.isActive ? "Active" : "Paused" }}
-                      </span>
-                    </td>
-                  </tr>
-                  <tr v-if="userDetail.splitRules.length === 0">
-                    <td colspan="5" class="py-8 text-center text-[#8E95A2]">No split rules configured.</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          <div v-else-if="userDetailTab === 'wallets'" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <div v-for="w in userDetail.wallets" :key="w.id" class="rounded-[14px] border border-[#EFEFEF] bg-white p-5">
-              <div class="flex items-center justify-between">
-                <span class="text-[13px] font-medium">{{ w.name }}</span>
-                <span class="text-[16px] font-semibold">{{ formatNaira(w.balanceMinor) }}</span>
+          <!-- Sub-tab: Transactions (Financial Activity — Exact Figma) -->
+          <div v-if="userDetailTab === 'transactions'" class="rounded-[18px] border border-[#F0F2F5] bg-[#FAFAFB] p-3">
+            <div class="rounded-[14px] border border-[#EFEFEF] bg-white p-5">
+              <div class="flex flex-wrap items-center justify-between gap-3 pb-4">
+                <h3 class="text-[14px] font-medium text-[#111827]">Financial Activity</h3>
+                <div class="flex flex-wrap items-center gap-2.5">
+                  <div class="relative w-48">
+                    <Search class="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#9CA3AF]" />
+                    <input v-model="userTxSearch" type="text" placeholder="Search" :class="searchInputClass" @input="userTxPage = 1" />
+                  </div>
+                  <div class="flex items-center gap-1 rounded-[8px] border border-[#EAECF0] bg-[#F9FAFB] p-0.5 text-[11px]">
+                    <button
+                      v-for="tf in userTxTypeFilters"
+                      :key="tf.value"
+                      type="button"
+                      class="rounded-[6px] px-2.5 py-1 font-medium"
+                      :class="userTxTypeFilter === tf.value ? 'bg-white text-[#111827] shadow-sm' : 'text-[#667085] hover:text-[#111827]'"
+                      @click="userTxTypeFilter = tf.value; userTxPage = 1"
+                    >
+                      {{ tf.label }}
+                    </button>
+                  </div>
+                </div>
               </div>
-              <div class="mt-4 h-2 w-full overflow-hidden rounded-full bg-[#F2F4F7]">
-                <div class="h-full rounded-full bg-[#111827]" :style="{ width: `${walletProgress(w)}%` }" />
+              <div class="overflow-x-auto">
+                <table class="w-full text-left text-[12px]">
+                  <thead>
+                    <tr class="border-b border-[#F2F4F7] text-[11px] text-[#8E95A2]">
+                      <th class="pb-2.5 pr-4 font-normal">Reference</th>
+                      <th class="pb-2.5 pr-4 font-normal">Destination</th>
+                      <th class="pb-2.5 pr-4 font-normal">Category</th>
+                      <th class="pb-2.5 pr-4 font-normal">Date</th>
+                      <th class="pb-2.5 pr-4 font-normal">Status</th>
+                      <th class="pb-2.5 text-right font-normal">Amount</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-[#F5F6F8]">
+                    <tr v-for="tx in pagedSelectedUserLedger" :key="tx.id" class="cursor-pointer hover:bg-[#F9FAFB]" @click="selectedTx = tx">
+                      <td class="py-3 pr-4 text-[11px] text-[#374151]">{{ tx.reference }}</td>
+                      <td class="py-3 pr-4 font-medium text-[#111827]">{{ tx.destinationLabel }}</td>
+                      <td class="py-3 pr-4">
+                        <span class="rounded-[6px] border border-[#EAECF0] bg-[#FAFAFA] px-2 py-0.5 text-[11px] text-[#4B5563]">
+                          {{ txTypeLabel(tx.type) }}
+                        </span>
+                      </td>
+                      <td class="whitespace-nowrap py-3 pr-4 text-[#4B5563]">{{ formatDateTime(tx.createdAt) }}</td>
+                      <td class="py-3 pr-4">
+                        <span class="inline-flex rounded-[6px] px-2 py-0.5 text-[11px] font-medium" :class="txStatusBadge(tx.status)">{{ txStatusLabel(tx.status) }}</span>
+                      </td>
+                      <td class="py-3 text-right">
+                        <div class="inline-flex items-center gap-2">
+                          <span class="font-medium" :class="txAmountClass(tx.type)">{{ formatSignedAmount(tx) }}</span>
+                          <ChevronRight class="h-3.5 w-3.5 text-[#9CA3AF]" />
+                        </div>
+                      </td>
+                    </tr>
+                    <tr v-if="pagedSelectedUserLedger.length === 0">
+                      <td colspan="6" class="py-8 text-center text-[#8E95A2]">No transactions for this employee yet.</td>
+                    </tr>
+                  </tbody>
+                </table>
               </div>
-              <p class="mt-2 text-[11px] text-[#8E95A2]">
-                {{ w.category }}<span v-if="w.targetAmountMinor"> · Target {{ formatNaira(w.targetAmountMinor) }}</span>
-              </p>
+              <div class="mt-4 flex items-center justify-between border-t border-[#F2F4F7] pt-3.5 text-[11px] text-[#8E95A2]">
+                <span>Showing {{ pagedSelectedUserLedger.length }} of {{ filteredSelectedUserLedger.length }} activity entries</span>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" :class="pagerButtonClass" :disabled="userTxPage <= 1" @click="userTxPage--">
+                    <ChevronLeft class="h-3.5 w-3.5" />
+                  </button>
+                  <span class="flex h-6 w-6 items-center justify-center rounded-full bg-[#111827] text-[11px] font-semibold text-white">{{ userTxPage }}</span>
+                  <span>/ {{ totalUserTxPages }}</span>
+                  <button type="button" :class="pagerButtonClass" :disabled="userTxPage >= totalUserTxPages" @click="userTxPage++">
+                    <ChevronRight class="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
             </div>
-            <div v-if="userDetail.wallets.length === 0" class="col-span-full rounded-[14px] border border-[#EFEFEF] p-8 text-center text-[13px] text-[#8E95A2]">
+          </div>
+
+          <!-- Sub-tab: Split (All Split Rules — Exact Figma) -->
+          <div v-else-if="userDetailTab === 'splits'" class="rounded-[18px] border border-[#F0F2F5] bg-[#FAFAFB] p-3">
+            <div class="rounded-[14px] border border-[#EFEFEF] bg-white p-5">
+              <div class="flex flex-wrap items-center justify-between gap-3 pb-4">
+                <h3 class="text-[14px] font-medium text-[#111827]">All Split Rules</h3>
+                <div class="flex flex-wrap items-center gap-2.5">
+                  <div class="relative w-48">
+                    <Search class="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#9CA3AF]" />
+                    <input v-model="userSplitSearch" type="text" placeholder="Search" :class="searchInputClass" />
+                  </div>
+                  <div class="flex items-center gap-1 rounded-[8px] border border-[#EAECF0] bg-[#F9FAFB] p-0.5 text-[11px]">
+                    <button
+                      v-for="sf in activePausedFilters"
+                      :key="sf.value"
+                      type="button"
+                      class="rounded-[6px] px-2.5 py-1 font-medium"
+                      :class="userSplitStatusFilter === sf.value ? 'bg-white text-[#111827] shadow-sm' : 'text-[#667085] hover:text-[#111827]'"
+                      @click="userSplitStatusFilter = sf.value"
+                    >
+                      {{ sf.label }}
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <div class="overflow-x-auto">
+                <table class="w-full text-left text-[12px]">
+                  <thead>
+                    <tr class="border-b border-[#F2F4F7] text-[11px] text-[#8E95A2]">
+                      <th class="pb-2.5 pr-4 font-normal">Rule Name</th>
+                      <th class="pb-2.5 pr-4 font-normal">Destination</th>
+                      <th class="pb-2.5 pr-4 font-normal">Method</th>
+                      <th class="pb-2.5 pr-4 font-normal">Priority</th>
+                      <th class="pb-2.5 text-right font-normal">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-[#F5F6F8]">
+                    <tr v-for="rule in filteredUserSplitRules" :key="rule.id">
+                      <td class="py-3 pr-4 font-medium text-[#111827]">{{ rule.name }}</td>
+                      <td class="py-3 pr-4 text-[#4B5563]">{{ rule.destinationType }}</td>
+                      <td class="py-3 pr-4 font-medium text-[#111827]">{{ formatAllocation(rule) }}</td>
+                      <td class="py-3 pr-4 text-[#4B5563]">#{{ rule.priority }}</td>
+                      <td class="py-3 text-right">
+                        <span
+                          class="inline-flex rounded-[6px] px-2 py-0.5 text-[11px] font-medium"
+                          :class="rule.isActive ? 'bg-[#ECFDF3] text-[#15803D]' : 'bg-[#F3F4F6] text-[#6B7280]'"
+                        >
+                          {{ rule.isActive ? "Active" : "Paused" }}
+                        </span>
+                      </td>
+                    </tr>
+                    <tr v-if="filteredUserSplitRules.length === 0">
+                      <td colspan="5" class="py-8 text-center text-[#8E95A2]">No split rules match your filter.</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <div class="mt-4 border-t border-[#F2F4F7] pt-3.5 text-[11px] text-[#8E95A2]">
+                Showing {{ filteredUserSplitRules.length }} of {{ userDetail.splitRules.length }} activity entries
+              </div>
+            </div>
+          </div>
+
+          <div v-else-if="userDetailTab === 'wallets'" class="rounded-[18px] border border-[#F0F2F5] bg-[#FAFAFB] p-4 space-y-4">
+            <!-- Pastel Gradient Wallet Cards (Exact Figma Manage Users > Wallets) -->
+            <div v-if="userDetail.wallets.length > 0" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <button
+                v-for="(w, idx) in userDetail.wallets"
+                :key="w.id"
+                type="button"
+                class="flex flex-col justify-between rounded-[16px] border p-5 text-left transition"
+                :class="[
+                  walletTheme(idx).card,
+                  selectedWalletFilter === w.name ? 'ring-2 ring-[#111827]/20' : 'hover:shadow-sm',
+                ]"
+                @click="toggleWalletFilter(w.name)"
+              >
+                <div class="flex items-start justify-between gap-3">
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    <span
+                      class="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] text-white"
+                      :class="walletTheme(idx).iconBg"
+                    >
+                      <Wallet class="h-4 w-4" />
+                    </span>
+                    <div class="min-w-0">
+                      <p class="truncate text-[13px] font-semibold text-[#111827]">{{ w.name }}</p>
+                      <p class="truncate text-[11px] text-[#667085]">{{ w.category }}</p>
+                    </div>
+                  </div>
+                  <span class="shrink-0 text-[18px] font-bold tracking-tight text-[#111827]">
+                    {{ formatNaira(w.balanceMinor) }}
+                  </span>
+                </div>
+
+                <!-- Target & % ABOVE the striped dark progress bar with circular silver thumb (Exact Figma) -->
+                <div class="mt-5">
+                  <div class="mb-2 flex items-center justify-between text-[11px]">
+                    <span class="text-[#667085]">
+                      {{ w.targetAmountMinor ? `Target: ${formatNaira(w.targetAmountMinor)}` : "Target: —" }}
+                    </span>
+                    <span class="font-semibold text-[#111827]">{{ walletProgress(w) }}%</span>
+                  </div>
+                  <div class="relative h-2.5 w-full rounded-full bg-black/[0.08]">
+                    <div
+                      class="h-full rounded-full transition-all"
+                      :style="{
+                        width: `${Math.max(walletProgress(w), 6)}%`,
+                        backgroundImage:
+                          'repeating-linear-gradient(-45deg, #111827 0px, #111827 4px, #27272a 4px, #27272a 8px)',
+                      }"
+                    />
+                    <span
+                      class="pointer-events-none absolute top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border border-[#9CA3AF] shadow-xs"
+                      :style="{
+                        left: `${Math.min(96, Math.max(walletProgress(w), 6))}%`,
+                        background: 'linear-gradient(135deg, #ffffff 0%, #d1d5db 50%, #9ca3af 100%)',
+                      }"
+                    />
+                  </div>
+                  <p class="mt-4 text-center text-[11px] text-[#8E95A2]">
+                    Created: {{ formatShortDate(userDetail.createdAt) }}
+                  </p>
+                </div>
+              </button>
+            </div>
+            <div v-else class="rounded-[14px] border border-[#EFEFEF] bg-white p-8 text-center text-[13px] text-[#8E95A2]">
               No wallets created yet.
             </div>
+
+            <!-- All Wallet Activity Table (Exact Figma Manage Users > Wallets) -->
+            <div class="rounded-[14px] border border-[#EFEFEF] bg-white p-5">
+              <div class="flex flex-wrap items-center justify-between gap-3 pb-4">
+                <div class="flex items-center gap-2">
+                  <h3 class="text-[14px] font-medium text-[#111827]">All Wallet Activity</h3>
+                  <button
+                    v-if="selectedWalletFilter"
+                    type="button"
+                    class="rounded-full bg-[#EFF8FF] px-2.5 py-0.5 text-[11px] font-medium text-[#33A7F5] hover:bg-[#E0F2FE]"
+                    @click="selectedWalletFilter = null; walletActivityPage = 1"
+                  >
+                    {{ selectedWalletFilter }} ×
+                  </button>
+                </div>
+                <div class="flex flex-wrap items-center gap-2.5">
+                  <div class="relative w-48">
+                    <Search class="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#9CA3AF]" />
+                    <input
+                      v-model="walletActivitySearch"
+                      type="text"
+                      placeholder="Search"
+                      :class="searchInputClass"
+                      @input="walletActivityPage = 1"
+                    />
+                  </div>
+                  <div class="flex items-center gap-1 rounded-[8px] border border-[#EAECF0] bg-[#F9FAFB] p-0.5 text-[11px]">
+                    <button
+                      v-for="sf in walletStatusFilters"
+                      :key="sf.value"
+                      type="button"
+                      class="rounded-[6px] px-2.5 py-1 font-medium"
+                      :class="walletStatusFilter === sf.value ? 'bg-white text-[#111827] shadow-sm' : 'text-[#667085] hover:text-[#111827]'"
+                      @click="walletStatusFilter = sf.value; walletActivityPage = 1"
+                    >
+                      {{ sf.label }}
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="overflow-x-auto">
+                <table class="w-full text-left text-[12px]">
+                  <thead>
+                    <tr class="border-b border-[#F2F4F7] text-[11px] text-[#8E95A2]">
+                      <th class="pb-2.5 pr-4 font-normal">Reference</th>
+                      <th class="pb-2.5 pr-4 font-normal">Destination</th>
+                      <th class="pb-2.5 pr-4 font-normal">Category</th>
+                      <th class="pb-2.5 pr-4 font-normal">Date</th>
+                      <th class="pb-2.5 pr-4 font-normal">Status</th>
+                      <th class="pb-2.5 text-right font-normal">Amount</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-[#F5F6F8]">
+                    <tr
+                      v-for="tx in pagedUserWalletActivity"
+                      :key="tx.id"
+                      class="cursor-pointer hover:bg-[#F9FAFB]"
+                      @click="selectedTx = tx"
+                    >
+                      <td class="py-3 pr-4 text-[11px] text-[#374151]">{{ tx.reference }}</td>
+                      <td class="py-3 pr-4 font-medium text-[#111827]">{{ tx.destinationLabel }}</td>
+                      <td class="py-3 pr-4">
+                        <span class="rounded-[6px] border border-[#EAECF0] bg-[#FAFAFA] px-2 py-0.5 text-[11px] text-[#4B5563]">
+                          {{ txTypeLabel(tx.type) }}
+                        </span>
+                      </td>
+                      <td class="whitespace-nowrap py-3 pr-4 text-[#4B5563]">{{ formatDateTime(tx.createdAt) }}</td>
+                      <td class="py-3 pr-4">
+                        <span class="inline-flex rounded-[6px] px-2 py-0.5 text-[11px] font-medium" :class="txStatusBadge(tx.status)">
+                          {{ txStatusLabel(tx.status) }}
+                        </span>
+                      </td>
+                      <td class="py-3 text-right">
+                        <div class="inline-flex items-center gap-2">
+                          <span class="font-medium" :class="txAmountClass(tx.type)">{{ formatSignedAmount(tx) }}</span>
+                          <ChevronRight class="h-3.5 w-3.5 text-[#9CA3AF]" />
+                        </div>
+                      </td>
+                    </tr>
+                    <tr v-if="pagedUserWalletActivity.length === 0">
+                      <td colspan="6" class="py-8 text-center text-[#8E95A2]">No wallet activity recorded yet.</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <div class="mt-4 flex items-center justify-between border-t border-[#F2F4F7] pt-3.5 text-[11px] text-[#8E95A2]">
+                <span>Showing {{ pagedUserWalletActivity.length }} of {{ filteredUserWalletActivity.length }} activity entries</span>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" :class="pagerButtonClass" :disabled="walletActivityPage <= 1" @click="walletActivityPage--">
+                    <ChevronLeft class="h-3.5 w-3.5" />
+                  </button>
+                  <span class="flex h-6 w-6 items-center justify-center rounded-full bg-[#111827] text-[11px] font-semibold text-white">
+                    {{ walletActivityPage }}
+                  </span>
+                  <span>/ {{ totalWalletActivityPages }}</span>
+                  <button type="button" :class="pagerButtonClass" :disabled="walletActivityPage >= totalWalletActivityPages" @click="walletActivityPage++">
+                    <ChevronRight class="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            </div>
           </div>
 
-          <div v-else-if="userDetailTab === 'beneficiaries'" class="rounded-[14px] border border-[#EFEFEF] bg-white p-5">
-            <h3 class="mb-4 text-[14px] font-medium">All Beneficiaries</h3>
-            <div class="overflow-x-auto">
-              <table class="w-full text-left text-[12px]">
-                <thead>
-                  <tr class="border-b border-[#F2F4F7] text-[11px] text-[#8E95A2]">
-                    <th class="pb-2.5 pr-4 font-normal">Recipient Name</th>
-                    <th class="pb-2.5 pr-4 font-normal">Bank Name</th>
-                    <th class="pb-2.5 pr-4 font-normal">Account Number</th>
-                    <th class="pb-2.5 pr-4 font-normal">Category</th>
-                    <th class="pb-2.5 text-right font-normal">Status</th>
-                  </tr>
-                </thead>
-                <tbody class="divide-y divide-[#F5F6F8]">
-                  <tr v-for="b in userDetail.beneficiaries" :key="b.id">
-                    <td class="py-3 pr-4 font-medium">{{ b.name }}</td>
-                    <td class="py-3 pr-4 text-[#4B5563]">{{ b.bankName }}</td>
-                    <td class="py-3 pr-4 text-[#4B5563]">{{ maskAccount(b.accountNumber) }}</td>
-                    <td class="py-3 pr-4 text-[#4B5563]">{{ b.category }}</td>
-                    <td class="py-3 text-right">
-                      <span class="inline-flex rounded-[6px] bg-[#ECFDF3] px-2 py-0.5 text-[11px] font-medium text-[#15803D]">Active</span>
-                    </td>
-                  </tr>
-                  <tr v-if="userDetail.beneficiaries.length === 0">
-                    <td colspan="5" class="py-8 text-center text-[#8E95A2]">No beneficiaries saved.</td>
-                  </tr>
-                </tbody>
-              </table>
+          <!-- Sub-tab: Beneficiary (All Beneficiary — Exact Figma) -->
+          <div v-else-if="userDetailTab === 'beneficiaries'" class="rounded-[18px] border border-[#F0F2F5] bg-[#FAFAFB] p-3">
+            <div class="rounded-[14px] border border-[#EFEFEF] bg-white p-5">
+              <div class="flex flex-wrap items-center justify-between gap-3 pb-4">
+                <h3 class="text-[14px] font-medium text-[#111827]">All Beneficiary</h3>
+                <div class="flex flex-wrap items-center gap-2.5">
+                  <div class="relative w-48">
+                    <Search class="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#9CA3AF]" />
+                    <input v-model="userBeneficiarySearch" type="text" placeholder="Search" :class="searchInputClass" />
+                  </div>
+                  <div class="flex items-center gap-1 rounded-[8px] border border-[#EAECF0] bg-[#F9FAFB] p-0.5 text-[11px]">
+                    <button
+                      v-for="sf in activePausedFilters"
+                      :key="sf.value"
+                      type="button"
+                      class="rounded-[6px] px-2.5 py-1 font-medium"
+                      :class="userBeneficiaryStatusFilter === sf.value ? 'bg-white text-[#111827] shadow-sm' : 'text-[#667085] hover:text-[#111827]'"
+                      @click="userBeneficiaryStatusFilter = sf.value"
+                    >
+                      {{ sf.label }}
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <div class="overflow-x-auto">
+                <table class="w-full text-left text-[12px]">
+                  <thead>
+                    <tr class="border-b border-[#F2F4F7] text-[11px] text-[#8E95A2]">
+                      <th class="pb-2.5 pr-4 font-normal">Recipient / Entity</th>
+                      <th class="pb-2.5 pr-4 font-normal">Bank Name</th>
+                      <th class="pb-2.5 pr-4 font-normal">Account Number</th>
+                      <th class="pb-2.5 pr-4 font-normal">Category</th>
+                      <th class="pb-2.5 text-right font-normal">Next split</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-[#F5F6F8]">
+                    <tr v-for="b in filteredUserBeneficiaries" :key="b.id">
+                      <td class="py-3 pr-4 font-medium text-[#111827]">{{ b.name }}</td>
+                      <td class="py-3 pr-4 text-[#4B5563]">{{ b.bankName }}</td>
+                      <td class="py-3 pr-4 text-[#4B5563]">{{ maskAccount(b.accountNumber) }}</td>
+                      <td class="py-3 pr-4">
+                        <span class="rounded-[6px] border border-[#EAECF0] bg-[#FAFAFA] px-2 py-0.5 text-[11px] text-[#4B5563]">
+                          {{ b.category }}
+                        </span>
+                      </td>
+                      <td class="py-3 text-right font-medium text-[#111827]">25th of month</td>
+                    </tr>
+                    <tr v-if="filteredUserBeneficiaries.length === 0">
+                      <td colspan="5" class="py-8 text-center text-[#8E95A2]">No beneficiaries match your filter.</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <div class="mt-4 border-t border-[#F2F4F7] pt-3.5 text-[11px] text-[#8E95A2]">
+                Showing {{ filteredUserBeneficiaries.length }} of {{ userDetail.beneficiaries.length }} activity entries
+              </div>
             </div>
           </div>
 
@@ -1018,6 +1280,7 @@ import {
   LogOut,
   Search,
   Settings,
+  Wallet,
 } from "lucide-vue-next";
 import BrandLogo from "@/components/BrandLogo.vue";
 import { useAuthStore } from "@/stores/auth.store";
@@ -1072,7 +1335,7 @@ const userDetailTabs: { id: UserDetailSubTab; label: string }[] = [
   { id: "transactions", label: "Transactions" },
   { id: "splits", label: "Split" },
   { id: "wallets", label: "Wallets" },
-  { id: "beneficiaries", label: "Beneficiaries" },
+  { id: "beneficiaries", label: "Beneficiary" },
   { id: "profile", label: "Profile & Verification" },
 ];
 
@@ -1180,6 +1443,161 @@ const quickSearchUsers = computed(() => searchUsers(users.value, quickSearchQuer
 const selectedUserLedger = computed(() =>
   userDetail.value ? ledger.value.filter((tx) => tx.userEmail === userDetail.value?.email) : []
 );
+
+const walletStatusFilters = [
+  { label: "All", value: "ALL" },
+  { label: "Money in", value: "IN" },
+  { label: "Money out", value: "OUT" },
+] as const;
+
+const userTxTypeFilters = [
+  { label: "All", value: "ALL" },
+  { label: "Wallet", value: "WALLET" },
+  { label: "Beneficiary", value: "BENEFICIARY" },
+] as const;
+
+const activePausedFilters = [
+  { label: "All", value: "ALL" },
+  { label: "Active", value: "ACTIVE" },
+  { label: "Paused", value: "PAUSED" },
+] as const;
+
+const userTxSearch = ref("");
+const userTxTypeFilter = ref<"ALL" | "WALLET" | "BENEFICIARY">("ALL");
+const userTxPage = ref(1);
+
+const userSplitSearch = ref("");
+const userSplitStatusFilter = ref<"ALL" | "ACTIVE" | "PAUSED">("ALL");
+
+const userBeneficiarySearch = ref("");
+const userBeneficiaryStatusFilter = ref<"ALL" | "ACTIVE" | "PAUSED">("ALL");
+
+const selectedWalletFilter = ref<string | null>(null);
+const walletActivitySearch = ref("");
+const walletStatusFilter = ref<"ALL" | "IN" | "OUT">("ALL");
+const walletActivityPage = ref(1);
+
+const filteredSelectedUserLedger = computed(() => {
+  const byType =
+    userTxTypeFilter.value === "ALL"
+      ? selectedUserLedger.value
+      : userTxTypeFilter.value === "WALLET"
+        ? selectedUserLedger.value.filter((tx) => tx.type === "WALLET_ALLOCATION" || tx.type === "WALLET_TO_SALARY")
+        : selectedUserLedger.value.filter((tx) => tx.type === "BENEFICIARY_TRANSFER");
+  return searchTransactions(byType, userTxSearch.value);
+});
+const totalUserTxPages = computed(() => pageCount(filteredSelectedUserLedger.value.length));
+const pagedSelectedUserLedger = computed(() => paginate(filteredSelectedUserLedger.value, userTxPage.value));
+
+const filteredUserSplitRules = computed(() => {
+  const list = userDetail.value?.splitRules ?? [];
+  const q = userSplitSearch.value.trim().toLowerCase();
+  return list.filter((r) => {
+    const matchStatus =
+      userSplitStatusFilter.value === "ALL" ||
+      (userSplitStatusFilter.value === "ACTIVE" ? r.isActive : !r.isActive);
+    const matchQ = !q || `${r.name} ${r.destinationType}`.toLowerCase().includes(q);
+    return matchStatus && matchQ;
+  });
+});
+
+const filteredUserBeneficiaries = computed(() => {
+  const list = userDetail.value?.beneficiaries ?? [];
+  const q = userBeneficiarySearch.value.trim().toLowerCase();
+  return list.filter((b) => {
+    const matchStatus =
+      userBeneficiaryStatusFilter.value === "ALL" ||
+      (userBeneficiaryStatusFilter.value === "ACTIVE" ? b.isActive : !b.isActive);
+    const matchQ = !q || `${b.name} ${b.bankName} ${b.category}`.toLowerCase().includes(q);
+    return matchStatus && matchQ;
+  });
+});
+
+const beneficiaryCategoryCount = computed(() => {
+  const cats = new Set((userDetail.value?.beneficiaries ?? []).map((b) => b.category));
+  return cats.size || 1;
+});
+
+const filteredUserWalletActivity = computed(() => {
+  const walletTxs = selectedUserLedger.value.filter(
+    (tx) => tx.type === "WALLET_ALLOCATION" || tx.type === "WALLET_TO_SALARY" || tx.type === "SALARY_IN"
+  );
+  const byWallet = selectedWalletFilter.value
+    ? walletTxs.filter(
+        (tx) =>
+          tx.destinationLabel.toLowerCase().includes(selectedWalletFilter.value!.toLowerCase()) ||
+          tx.sourceLabel.toLowerCase().includes(selectedWalletFilter.value!.toLowerCase())
+      )
+    : walletTxs;
+  const byFlow =
+    walletStatusFilter.value === "ALL"
+      ? byWallet
+      : walletStatusFilter.value === "IN"
+        ? byWallet.filter((tx) => tx.type === "SALARY_IN" || tx.type === "WALLET_ALLOCATION")
+        : byWallet.filter((tx) => tx.type === "WALLET_TO_SALARY");
+  return searchTransactions(byFlow, walletActivitySearch.value);
+});
+
+function formatIsoDate(iso?: string | null) {
+  if (!iso) return "—";
+  return new Date(iso).toISOString().slice(0, 10);
+}
+
+function formatDateTime(iso?: string | null) {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  const datePart = d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  const timePart = d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+  return `${datePart} | ${timePart}`;
+}
+
+function formatNgnDecimal(minor: number) {
+  return `NGN ${(minor / 100).toLocaleString("en-NG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
+function txAmountClass(type: string) {
+  if (type === "SALARY_IN") return "text-[#15803D]";
+  if (type === "BENEFICIARY_TRANSFER") return "text-[#DC2626]";
+  return "text-[#33A7F5]";
+}
+
+function formatSignedAmount(tx: AdminTransactionDto) {
+  const formatted = formatNaira(tx.amountMinor);
+  return tx.type === "SALARY_IN" ? formatted : `-${formatted}`;
+}
+
+const totalWalletActivityPages = computed(() => pageCount(filteredUserWalletActivity.value.length));
+const pagedUserWalletActivity = computed(() =>
+  paginate(filteredUserWalletActivity.value, walletActivityPage.value)
+);
+
+const WALLET_THEMES = [
+  {
+    card: "border-[#D1FADF] bg-gradient-to-br from-[#ECFDF3] via-[#F5FEF8] to-white",
+    iconBg: "bg-[#16A34A]",
+  },
+  {
+    card: "border-[#FDEAD7] bg-gradient-to-br from-[#FFF4ED] via-[#FFF9F5] to-white",
+    iconBg: "bg-[#F97316]",
+  },
+  {
+    card: "border-[#EBE9FE] bg-gradient-to-br from-[#F4F3FF] via-[#F9F8FF] to-white",
+    iconBg: "bg-[#7C3AED]",
+  },
+  {
+    card: "border-[#D1E9FF] bg-gradient-to-br from-[#EFF8FF] via-[#F6FBFF] to-white",
+    iconBg: "bg-[#33A7F5]",
+  },
+] as const;
+
+function walletTheme(index: number) {
+  return WALLET_THEMES[index % WALLET_THEMES.length]!;
+}
+
+function toggleWalletFilter(name: string) {
+  selectedWalletFilter.value = selectedWalletFilter.value === name ? null : name;
+  walletActivityPage.value = 1;
+}
 const userWalletTotalMinor = computed(
   () => userDetail.value?.wallets.reduce((sum, w) => sum + w.balanceMinor, 0) ?? 0
 );
