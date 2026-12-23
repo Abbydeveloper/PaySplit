@@ -48,14 +48,17 @@ function getNextStepGuidance(status: KycStatus, hasRecord: boolean): string {
   }
 }
 
-async function notifyKycOutcome(
-  userId: string,
-  email: string,
-  firstName: string,
-  status: KycStatus,
-  recordId: string,
-  rejectionReason?: string | null
-) {
+interface NotifyKycOutcomeInput {
+  userId: string;
+  email: string;
+  firstName: string;
+  status: KycStatus;
+  recordId: string;
+  rejectionReason?: string | null;
+}
+
+async function notifyKycOutcome(input: NotifyKycOutcomeInput) {
+  const { userId, email, firstName, status, recordId, rejectionReason } = input;
   if (status !== "APPROVED" && status !== "REJECTED") {
     return;
   }
@@ -268,14 +271,14 @@ export async function submitLivenessVerification(
     return nextRecord;
   });
 
-  await notifyKycOutcome(
+  await notifyKycOutcome({
     userId,
-    record.user.email,
-    record.user.firstName,
-    updated.status,
-    updated.id,
-    updated.rejectionReason
-  );
+    email: record.user.email,
+    firstName: record.user.firstName,
+    status: updated.status,
+    recordId: updated.id,
+    rejectionReason: updated.rejectionReason,
+  });
 
   return {
     kycStatus: updated.status,
@@ -375,14 +378,14 @@ export async function processKycWebhook(
     );
   });
 
-  await notifyKycOutcome(
-    record.userId,
-    record.user.email,
-    record.user.firstName,
-    event.status,
-    record.id,
-    event.rejectionReason
-  );
+  await notifyKycOutcome({
+    userId: record.userId,
+    email: record.user.email,
+    firstName: record.user.firstName,
+    status: event.status,
+    recordId: record.id,
+    rejectionReason: event.rejectionReason,
+  });
 
   return { processed: true };
 }
