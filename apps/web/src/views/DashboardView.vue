@@ -280,7 +280,7 @@ const cashFlowMonths = computed(() => {
     <!-- Full-bleed Figma Dark Navy Hero -->
     <section class="ps-hero-bg text-white">
       <div
-        class="mx-auto flex max-w-[1280px] flex-col gap-5 px-4 py-7 sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:px-8"
+        class="mx-auto flex max-w-[1280px] flex-col gap-5 px-4 py-7 sm:px-6 lg:min-h-[168px] lg:flex-row lg:items-center lg:justify-between lg:px-8"
       >
         <!-- Left Greeting -->
         <div class="min-w-0 max-w-full lg:max-w-[360px]">
