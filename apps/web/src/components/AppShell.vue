@@ -59,6 +59,9 @@ const markAllNotificationsRead = useMutation({
 });
 
 const notificationsList = computed(() => notificationsQuery.data.value?.notifications ?? []);
+const unreadNotificationsList = computed(() =>
+  notificationsList.value.filter((item) => !item.readAt)
+);
 const unreadCount = computed(() => notificationsQuery.data.value?.unreadCount ?? 0);
 const salaryAccount = computed(() => salaryQuery.data.value?.salaryAccount ?? null);
 
@@ -464,11 +467,11 @@ async function handleLogout() {
         @click.self="notificationsPopoverOpen = false"
       >
         <div
-          class="w-full max-w-[400px] overflow-hidden rounded-[24px] bg-white shadow-[0_24px_56px_rgba(16,24,40,0.18)]"
+          class="w-full max-w-[340px] overflow-hidden rounded-[16px] border border-[#EAECF0] bg-white shadow-[0_20px_48px_rgba(16,24,40,0.18)]"
         >
-          <div class="flex items-center justify-between border-b border-[#EAECF0] px-5 py-4">
+          <div class="flex items-center justify-between border-b border-[#EAECF0] px-4 py-3.5">
             <div class="flex items-center gap-2">
-              <h3 class="text-[16px] font-semibold text-[#101828]">Notifications</h3>
+              <h3 class="text-[14px] font-semibold text-[#101828]">Notifications</h3>
               <span
                 v-if="unreadCount > 0"
                 class="rounded-full bg-[#EBF6FE] px-2 py-0.5 text-[11px] font-semibold text-[#33A7F5]"
@@ -480,7 +483,7 @@ async function handleLogout() {
               <button
                 v-if="unreadCount > 0"
                 type="button"
-                class="text-[12px] font-medium text-[#33A7F5] hover:underline cursor-pointer"
+                class="text-[11px] font-medium text-[#33A7F5] hover:underline cursor-pointer"
                 @click="markAllNotificationsRead.mutate()"
               >
                 Mark all read
@@ -488,7 +491,7 @@ async function handleLogout() {
               <button
                 type="button"
                 aria-label="Close notifications"
-                class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#667085] hover:bg-[#F5F6F8] cursor-pointer"
+                class="inline-flex h-7 w-7 items-center justify-center rounded-lg text-[#667085] hover:bg-[#F5F6F8] cursor-pointer"
                 @click="notificationsPopoverOpen = false"
               >
                 <X class="h-4 w-4" />
@@ -496,29 +499,24 @@ async function handleLogout() {
             </div>
           </div>
 
-          <div class="max-h-[340px] divide-y divide-[#F2F4F7] overflow-y-auto">
+          <div class="max-h-[320px] divide-y divide-[#F2F4F7] overflow-y-auto">
             <div
-              v-if="notificationsList.length === 0"
-              class="px-5 py-10 text-center text-[13px] text-[#98A2B3]"
+              v-if="unreadNotificationsList.length === 0"
+              class="px-4 py-9 text-center text-[12px] text-[#98A2B3]"
             >
-              You're all caught up. No notifications yet.
+              You're all caught up. No unread notifications.
             </div>
             <button
-              v-for="item in notificationsList.slice(0, 5)"
+              v-for="item in unreadNotificationsList.slice(0, 5)"
               :key="item.id"
               type="button"
-              class="flex w-full items-start gap-3 px-5 py-3.5 text-left hover:bg-[#F9FAFB] transition-colors cursor-pointer"
-              @click="!item.readAt && markNotificationRead.mutate(item.id)"
+              class="flex w-full items-start gap-2.5 px-4 py-3 text-left hover:bg-[#F9FAFB] transition-colors cursor-pointer"
+              @click="markNotificationRead.mutate(item.id)"
             >
-              <span
-                :class="[
-                  'mt-1.5 h-2 w-2 shrink-0 rounded-full',
-                  item.readAt ? 'bg-transparent' : 'bg-[#33A7F5]',
-                ]"
-              />
+              <span class="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-[#33A7F5]" />
               <div class="min-w-0 flex-1">
-                <p class="text-[13px] font-semibold text-[#101828]">{{ item.title }}</p>
-                <p class="mt-0.5 line-clamp-2 text-[12px] text-[#667085]">{{ item.body }}</p>
+                <p class="text-[12.5px] font-semibold text-[#101828]">{{ item.title }}</p>
+                <p class="mt-0.5 line-clamp-2 text-[11.5px] text-[#667085]">{{ item.body }}</p>
               </div>
             </button>
           </div>

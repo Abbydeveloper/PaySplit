@@ -256,7 +256,7 @@ export async function loginUser(
       ipAddress: meta.ipAddress,
       userAgent: meta.userAgent,
     });
-    throw new AppError(403, "ACCESS_DENIED", "You do not have access to sign in here.");
+    throw new AppError(403, "ACCESS_DENIED", "Invalid email or password.");
   }
 
   if (options?.requireCustomer && user.role === "ADMIN") {
@@ -269,7 +269,7 @@ export async function loginUser(
       ipAddress: meta.ipAddress,
       userAgent: meta.userAgent,
     });
-    throw new AppError(403, "ACCESS_DENIED", "You do not have access to sign in here.");
+    throw new AppError(403, "ACCESS_DENIED", "Invalid email or password.");
   }
 
   await recordAuditLog({

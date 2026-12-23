@@ -51,7 +51,7 @@
                 @click.self="showAlertsPopover = false"
               >
                 <div
-                  class="w-full max-w-[400px] overflow-hidden rounded-[20px] border border-[#EAECF0] bg-white shadow-[0_24px_56px_rgba(16,24,40,0.2)]"
+                  class="w-full max-w-[340px] overflow-hidden rounded-[16px] border border-[#EAECF0] bg-white shadow-[0_20px_48px_rgba(16,24,40,0.2)]"
                 >
               <div class="flex items-center justify-between border-b border-[#F2F4F7] px-4 py-3.5">
                 <div class="flex items-center gap-2">

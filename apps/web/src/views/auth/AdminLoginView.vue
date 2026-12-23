@@ -27,7 +27,7 @@ async function onSubmit() {
       password: password.value,
     });
     if (res.user.role !== "ADMIN") {
-      errorMessage.value = "You do not have access to sign in here.";
+      errorMessage.value = "Invalid email or password.";
       return;
     }
     auth.setSession(res.user, res.accessToken);
