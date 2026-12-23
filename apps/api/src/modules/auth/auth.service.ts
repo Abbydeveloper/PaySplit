@@ -256,11 +256,7 @@ export async function loginUser(
       ipAddress: meta.ipAddress,
       userAgent: meta.userAgent,
     });
-    throw new AppError(
-      403,
-      "ADMIN_REQUIRED",
-      "Administrator access required. This account does not have admin privileges."
-    );
+    throw new AppError(403, "ACCESS_DENIED", "You do not have access to sign in here.");
   }
 
   if (options?.requireCustomer && user.role === "ADMIN") {
@@ -273,11 +269,7 @@ export async function loginUser(
       ipAddress: meta.ipAddress,
       userAgent: meta.userAgent,
     });
-    throw new AppError(
-      403,
-      "USE_ADMIN_PORTAL",
-      "Administrator accounts must sign in through the Admin Portal (/admin/login)."
-    );
+    throw new AppError(403, "ACCESS_DENIED", "You do not have access to sign in here.");
   }
 
   await recordAuditLog({
