@@ -18,9 +18,24 @@ const mobileNavOpen = ref(false);
         linear-gradient(90deg, #000000 0%, #06090d 65%, #0c0c0c 100%);
     "
   >
+    <!-- Small/Medium Screen Background MacBook (Paystack-style hero backdrop on < lg) -->
+    <div
+      aria-hidden="true"
+      class="pointer-events-none absolute inset-0 z-0 flex items-end justify-end overflow-hidden lg:hidden"
+    >
+      <img
+        src="/hero-laptop.png"
+        alt=""
+        class="w-[135%] max-w-none translate-x-[18%] translate-y-[4%] sm:w-[95%] sm:translate-x-[10%] object-contain object-right-bottom opacity-35 sm:opacity-45"
+      />
+      <div
+        class="absolute inset-0 bg-gradient-to-r from-black/80 via-black/45 to-black/15"
+      />
+    </div>
+
     <!-- Centered responsive shell capped at 1440px with strictly equal horizontal padding -->
     <div
-      class="mx-auto flex w-full max-w-[1440px] flex-1 flex-col justify-between px-6 sm:px-10 lg:px-[52px]"
+      class="relative z-10 mx-auto flex w-full max-w-[1440px] flex-1 flex-col justify-between px-6 sm:px-10 lg:px-[52px]"
     >
       <!-- Top Navigation (separate block above hero body — laptop never overlaps navbar) -->
       <header class="relative z-30 flex w-full items-center justify-between pt-[22px] pb-[18px]">
