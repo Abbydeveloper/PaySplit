@@ -24,6 +24,15 @@ export function koboToNaira(amountMinor: bigint): number {
   return Number(amountMinor) / 100;
 }
 
+export function toMonnifyReference(idempotencyKey: string): string {
+  const sanitized = idempotencyKey.replace(/[^A-Za-z0-9_-]/g, "_");
+  if (sanitized.length <= 64) {
+    return sanitized;
+  }
+  const hash = crypto.createHash("sha256").update(idempotencyKey).digest("hex").slice(0, 16);
+  return `${sanitized.slice(0, 47)}_${hash}`;
+}
+
 export function normalizeMonnifyTransferStatus(rawStatus: string | undefined): TransactionStatus {
   const s = (rawStatus ?? "").trim().toUpperCase();
   switch (s) {
@@ -256,6 +265,7 @@ export class MonnifyPaymentAdapter implements PaymentProvider {
       );
     }
 
+    const monnifyReference = toMonnifyReference(input.idempotencyKey);
     const response = await this.request<{
       reference?: string;
       status?: string;
@@ -264,10 +274,11 @@ export class MonnifyPaymentAdapter implements PaymentProvider {
       method: "POST",
       body: JSON.stringify({
         amount: koboToNaira(input.amountMinor),
-        reference: input.idempotencyKey,
+        reference: monnifyReference,
         narration: input.narration,
         destinationBankCode: input.destinationBankCode,
         destinationAccountNumber: input.destinationAccountNumber,
+        destinationAccountName: input.destinationAccountName,
         currency: input.currency,
         sourceAccountNumber: cfg.sourceAccountNumber,
       }),
@@ -275,7 +286,7 @@ export class MonnifyPaymentAdapter implements PaymentProvider {
 
     return {
       provider: this.name,
-      providerReference: response.reference ?? input.idempotencyKey,
+      providerReference: response.reference ?? monnifyReference,
       status: normalizeMonnifyTransferStatus(response.status),
       feeMinor: nairaToKobo(response.fee),
       raw: response,

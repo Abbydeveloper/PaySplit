@@ -5,6 +5,7 @@ import {
   koboToNaira,
   nairaToKobo,
   normalizeMonnifyTransferStatus,
+  toMonnifyReference,
 } from "./monnify.payment.js";
 
 describe("MonnifyPaymentAdapter", () => {
@@ -13,6 +14,16 @@ describe("MonnifyPaymentAdapter", () => {
     expect(nairaToKobo(123.45)).toBe(12_345n);
     expect(nairaToKobo("50.10")).toBe(5_010n);
     expect(koboToNaira(60_000_000n)).toBe(600000);
+  });
+
+  it("sanitizes transfer references to Monnify-safe characters and length", () => {
+    const ref = toMonnifyReference("AUTO:cmxzh6q2p004euxgs2m1hcxwi:ITEM:2:cmxzh6lr80046uxgsgqfdgywm");
+    expect(ref).toMatch(/^[A-Za-z0-9_-]+$/);
+    expect(ref.length).toBeLessThanOrEqual(64);
+    expect(toMonnifyReference("AUTO:abc:ITEM:1")).toBe("AUTO_abc_ITEM_1");
+    expect(ref).toBe(
+      toMonnifyReference("AUTO:cmxzh6q2p004euxgs2m1hcxwi:ITEM:2:cmxzh6lr80046uxgsgqfdgywm")
+    );
   });
 
   it("normalizes Monnify disbursement statuses", () => {
