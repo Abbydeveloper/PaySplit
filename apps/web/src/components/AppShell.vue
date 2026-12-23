@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { useQuery } from "@tanstack/vue-query";
-import { Bell, Check, Loader2, Menu, Search, X } from "lucide-vue-next";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
+import { ArrowRight, Bell, Check, Loader2, Menu, Search, X } from "lucide-vue-next";
 import { computed, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { accountsApi } from "@/lib/accounts.api";
@@ -20,8 +20,12 @@ withDefaults(
 const auth = useAuthStore();
 const router = useRouter();
 const route = useRoute();
+const queryClient = useQueryClient();
 
 const profileModalOpen = ref(false);
+const notificationsPopoverOpen = ref(false);
+const searchModalOpen = ref(false);
+const quickSearchQuery = ref("");
 const mobileNavOpen = ref(false);
 const confirmSignOut = ref(false);
 const copiedAccount = ref(false);
@@ -38,8 +42,60 @@ const salaryQuery = useQuery({
   enabled: computed(() => auth.isAuthenticated && auth.isEmailVerified),
 });
 
+const quickWalletsQuery = useQuery({
+  queryKey: ["wallets"],
+  queryFn: () => accountsApi.listWallets(),
+  enabled: computed(() => searchModalOpen.value && auth.isAuthenticated),
+});
+
+const markNotificationRead = useMutation({
+  mutationFn: (id: string) => activityApi.markNotificationRead(id),
+  onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["notifications"] }),
+});
+
+const markAllNotificationsRead = useMutation({
+  mutationFn: () => activityApi.markAllNotificationsRead(),
+  onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["notifications"] }),
+});
+
+const notificationsList = computed(() => notificationsQuery.data.value?.notifications ?? []);
 const unreadCount = computed(() => notificationsQuery.data.value?.unreadCount ?? 0);
 const salaryAccount = computed(() => salaryQuery.data.value?.salaryAccount ?? null);
+
+const quickSearchPages = computed(() => {
+  const items = [
+    { label: "Dashboard", desc: "Overview, balances & cash flow", to: "/dashboard" },
+    { label: "Transactions", desc: "Full history, CSV export & PDF receipts", to: "/transactions" },
+    { label: "Destinations (Wallets & Beneficiaries)", desc: "Manage savings wallets & recipients", to: "/destinations" },
+    { label: "Split Rules", desc: "Automate fixed & percentage salary splits", to: "/splits" },
+    { label: "Analytics", desc: "Savings rate & destination breakdowns", to: "/analytics" },
+    { label: "Notifications", desc: "All alerts & account updates", to: "/notifications" },
+    { label: "Profile & Setting", desc: "Personal details, salary source & security", to: "/settings" },
+  ];
+  if (auth.user?.role === "ADMIN") {
+    items.push({ label: "Admin", desc: "KYC review, test pay-in & ledger monitor", to: "/admin" });
+  }
+  const q = quickSearchQuery.value.trim().toLowerCase();
+  if (!q) return items;
+  return items.filter(
+    (i) => i.label.toLowerCase().includes(q) || i.desc.toLowerCase().includes(q)
+  );
+});
+
+const quickSearchWallets = computed(() => {
+  const q = quickSearchQuery.value.trim().toLowerCase();
+  const list = quickWalletsQuery.data.value?.wallets ?? [];
+  if (!q) return list.slice(0, 4);
+  return list.filter(
+    (w) => w.name.toLowerCase().includes(q) || w.category.toLowerCase().includes(q)
+  );
+});
+
+function navigateFromSearch(to: string) {
+  searchModalOpen.value = false;
+  quickSearchQuery.value = "";
+  void router.push(to);
+}
 
 const fullName = computed(() => {
   const name = `${auth.user?.firstName ?? ""} ${auth.user?.lastName ?? ""}`.trim();
@@ -63,7 +119,7 @@ const navItems = computed(() => {
   const base = [
     { label: "Dashboard", to: "/dashboard" },
     { label: "Transactions", to: "/transactions" },
-    { label: "My Wallet", to: "/wallets" },
+    { label: "Destination", to: "/destinations" },
     { label: "Split Rules", to: "/splits" },
   ];
   if (auth.user?.role === "ADMIN") {
@@ -76,6 +132,11 @@ const initials = computed(() => {
   const f = auth.user?.firstName?.[0] ?? "P";
   const l = auth.user?.lastName?.[0] ?? "S";
   return `${f}${l}`.toUpperCase();
+});
+
+const avatarUrl = computed(() => {
+  const val = auth.user?.notificationPrefs?.avatarDataUrl;
+  return typeof val === "string" && val.startsWith("data:image/") ? val : null;
 });
 
 function isActive(path: string): boolean {
@@ -144,10 +205,11 @@ async function handleLogout() {
 
         <!-- Right: Bordered Bell, Bordered Search, Bordered Avatar + Clamped First Name (rounded-[12px] matching Figma) -->
         <div class="flex items-center gap-2.5">
-          <RouterLink
-            to="/notifications"
-            class="relative inline-flex h-9 w-9 items-center justify-center rounded-[12px] border border-[#EBEBEB] bg-white text-[#414141] hover:border-[#D7D7D7] hover:bg-[#FAFAFA] transition-colors"
+          <button
+            type="button"
+            class="relative inline-flex h-9 w-9 items-center justify-center rounded-[12px] border border-[#EBEBEB] bg-white text-[#414141] hover:border-[#D7D7D7] hover:bg-[#FAFAFA] transition-colors cursor-pointer"
             aria-label="Notifications"
+            @click="notificationsPopoverOpen = true"
           >
             <Bell class="h-4 w-4" :stroke-width="1.8" />
             <span
@@ -156,16 +218,17 @@ async function handleLogout() {
             >
               {{ unreadCount }}
             </span>
-          </RouterLink>
+          </button>
 
-          <RouterLink
-            to="/transactions"
-            class="inline-flex h-9 w-9 items-center justify-center rounded-[12px] border border-[#EBEBEB] bg-white text-[#414141] hover:border-[#D7D7D7] hover:bg-[#FAFAFA] transition-colors"
-            aria-label="Search transactions"
-            title="Search transactions"
+          <button
+            type="button"
+            class="inline-flex h-9 w-9 items-center justify-center rounded-[12px] border border-[#EBEBEB] bg-white text-[#414141] hover:border-[#D7D7D7] hover:bg-[#FAFAFA] transition-colors cursor-pointer"
+            aria-label="Quick search"
+            title="Quick search"
+            @click="searchModalOpen = true"
           >
             <Search class="h-4 w-4" :stroke-width="1.8" />
-          </RouterLink>
+          </button>
 
           <button
             type="button"
@@ -173,7 +236,14 @@ async function handleLogout() {
             :title="auth.user?.firstName || 'Account'"
             @click="profileModalOpen = true"
           >
+            <img
+              v-if="avatarUrl"
+              :src="avatarUrl"
+              :alt="fullName"
+              class="h-6 w-6 shrink-0 rounded-full object-cover"
+            />
             <span
+              v-else
               class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#144362] text-[10.5px] font-semibold text-white"
             >
               {{ initials }}
@@ -227,7 +297,14 @@ async function handleLogout() {
           <!-- Header (89px) -->
           <div class="flex items-center justify-between gap-3 border-b border-[#EAECF0] px-6 py-6">
             <div class="flex min-w-0 items-center gap-3.5">
+              <img
+                v-if="avatarUrl"
+                :src="avatarUrl"
+                :alt="fullName"
+                class="h-[40px] w-[40px] shrink-0 rounded-full object-cover"
+              />
               <span
+                v-else
                 class="flex h-[40px] w-[40px] shrink-0 items-center justify-center rounded-full bg-[#144362] text-[14px] font-medium text-white"
               >
                 {{ initials }}
@@ -320,7 +397,7 @@ async function handleLogout() {
               Log Out
             </button>
             <RouterLink
-              to="/onboarding/profile"
+              to="/settings"
               class="inline-flex h-[60px] items-center justify-center rounded-[14px] bg-[#33A7F5] text-[16px] font-normal text-white hover:bg-[#2986C4] transition-colors"
               @click="profileModalOpen = false"
             >
@@ -370,6 +447,163 @@ async function handleLogout() {
             >
               <Loader2 v-if="signingOut" class="h-4 w-4 animate-spin" />
               <span>{{ signingOut ? "Signing out..." : "Sign out" }}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Top-Right Notifications Popover -->
+    <div
+      v-if="notificationsPopoverOpen"
+      class="fixed inset-0 z-50 bg-black/35 backdrop-blur-[4px]"
+      @click.self="notificationsPopoverOpen = false"
+    >
+      <div
+        class="mx-auto flex w-full max-w-[1280px] justify-end px-4 pt-[30px] sm:px-6 lg:px-8"
+        @click.self="notificationsPopoverOpen = false"
+      >
+        <div
+          class="w-full max-w-[400px] overflow-hidden rounded-[24px] bg-white shadow-[0_24px_56px_rgba(16,24,40,0.18)]"
+        >
+          <div class="flex items-center justify-between border-b border-[#EAECF0] px-5 py-4">
+            <div class="flex items-center gap-2">
+              <h3 class="text-[16px] font-semibold text-[#101828]">Notifications</h3>
+              <span
+                v-if="unreadCount > 0"
+                class="rounded-full bg-[#EBF6FE] px-2 py-0.5 text-[11px] font-semibold text-[#33A7F5]"
+              >
+                {{ unreadCount }} new
+              </span>
+            </div>
+            <div class="flex items-center gap-2">
+              <button
+                v-if="unreadCount > 0"
+                type="button"
+                class="text-[12px] font-medium text-[#33A7F5] hover:underline cursor-pointer"
+                @click="markAllNotificationsRead.mutate()"
+              >
+                Mark all read
+              </button>
+              <button
+                type="button"
+                aria-label="Close notifications"
+                class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#667085] hover:bg-[#F5F6F8] cursor-pointer"
+                @click="notificationsPopoverOpen = false"
+              >
+                <X class="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+
+          <div class="max-h-[340px] divide-y divide-[#F2F4F7] overflow-y-auto">
+            <div
+              v-if="notificationsList.length === 0"
+              class="px-5 py-10 text-center text-[13px] text-[#98A2B3]"
+            >
+              You're all caught up. No notifications yet.
+            </div>
+            <button
+              v-for="item in notificationsList.slice(0, 5)"
+              :key="item.id"
+              type="button"
+              class="flex w-full items-start gap-3 px-5 py-3.5 text-left hover:bg-[#F9FAFB] transition-colors cursor-pointer"
+              @click="!item.readAt && markNotificationRead.mutate(item.id)"
+            >
+              <span
+                :class="[
+                  'mt-1.5 h-2 w-2 shrink-0 rounded-full',
+                  item.readAt ? 'bg-transparent' : 'bg-[#33A7F5]',
+                ]"
+              />
+              <div class="min-w-0 flex-1">
+                <p class="text-[13px] font-semibold text-[#101828]">{{ item.title }}</p>
+                <p class="mt-0.5 line-clamp-2 text-[12px] text-[#667085]">{{ item.body }}</p>
+              </div>
+            </button>
+          </div>
+
+          <div class="border-t border-[#EAECF0] px-5 py-3.5 text-center">
+            <RouterLink
+              to="/notifications"
+              class="inline-flex items-center gap-1 text-[13px] font-semibold text-[#33A7F5] hover:underline"
+              @click="notificationsPopoverOpen = false"
+            >
+              <span>View all notifications</span>
+              <ArrowRight class="h-3.5 w-3.5" />
+            </RouterLink>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Quick Search Command Modal -->
+    <div
+      v-if="searchModalOpen"
+      class="fixed inset-0 z-50 flex items-start justify-center bg-black/40 px-4 pt-20 backdrop-blur-[4px]"
+      @click.self="searchModalOpen = false"
+    >
+      <div
+        class="w-full max-w-[520px] overflow-hidden rounded-[20px] bg-white shadow-[0_24px_56px_rgba(16,24,40,0.2)]"
+      >
+        <div class="flex items-center gap-3 border-b border-[#EAECF0] px-4 py-3.5">
+          <Search class="h-4 w-4 shrink-0 text-[#98A2B3]" />
+          <input
+            v-model="quickSearchQuery"
+            type="text"
+            autofocus
+            placeholder="Search pages, wallets, analytics, settings..."
+            class="w-full bg-transparent text-[14px] text-[#101828] placeholder-[#98A2B3] focus:outline-none"
+          />
+          <button
+            type="button"
+            aria-label="Close search"
+            class="inline-flex h-7 w-7 items-center justify-center rounded-lg text-[#667085] hover:bg-[#F5F6F8] cursor-pointer"
+            @click="searchModalOpen = false"
+          >
+            <X class="h-4 w-4" />
+          </button>
+        </div>
+
+        <div class="max-h-[380px] overflow-y-auto p-3 space-y-3">
+          <div v-if="quickSearchWallets.length > 0">
+            <p class="px-2.5 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#98A2B3]">
+              Wallets
+            </p>
+            <button
+              v-for="w in quickSearchWallets"
+              :key="w.id"
+              type="button"
+              class="flex w-full items-center justify-between rounded-[12px] px-3 py-2.5 text-left hover:bg-[#F5F8FA] cursor-pointer"
+              @click="navigateFromSearch(`/destinations?wallet=${w.id}`)"
+            >
+              <div>
+                <p class="text-[13.5px] font-medium text-[#101828]">{{ w.name }}</p>
+                <p class="text-[12px] text-[#667085]">{{ w.category }}</p>
+              </div>
+              <ArrowRight class="h-4 w-4 text-[#98A2B3]" />
+            </button>
+          </div>
+
+          <div>
+            <p class="px-2.5 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#98A2B3]">
+              Navigation
+            </p>
+            <div v-if="quickSearchPages.length === 0" class="px-3 py-4 text-[13px] text-[#98A2B3]">
+              No matching pages found.
+            </div>
+            <button
+              v-for="p in quickSearchPages"
+              :key="p.to"
+              type="button"
+              class="flex w-full items-center justify-between rounded-[12px] px-3 py-2.5 text-left hover:bg-[#F5F8FA] cursor-pointer"
+              @click="navigateFromSearch(p.to)"
+            >
+              <div>
+                <p class="text-[13.5px] font-medium text-[#101828]">{{ p.label }}</p>
+                <p class="text-[12px] text-[#667085]">{{ p.desc }}</p>
+              </div>
+              <ArrowRight class="h-4 w-4 text-[#98A2B3]" />
             </button>
           </div>
         </div>
