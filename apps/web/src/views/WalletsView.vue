@@ -215,6 +215,12 @@ const allTransactions = computed(() => txQuery.data.value?.transactions ?? []);
 const selectedWallet = computed(
   () => wallets.value.find((w) => w.id === selectedWalletId.value) ?? null
 );
+const walletCarouselRef = ref<HTMLElement | null>(null);
+function scrollWalletCarousel(direction: -1 | 1) {
+  const el = walletCarouselRef.value;
+  if (!el) return;
+  el.scrollBy({ left: direction * Math.max(el.clientWidth * 0.85, 300), behavior: "smooth" });
+}
 const selectedBeneficiary = computed(
   () => beneficiaries.value.find((b) => b.id === selectedBeneficiaryId.value) ?? null
 );
@@ -1034,15 +1040,43 @@ function openBeneficiaryDetail(b: BeneficiaryDto) {
             </button>
           </div>
 
-          <div v-else class="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+          <div v-else class="space-y-3">
+            <div v-if="wallets.length > 3" class="flex items-center justify-between">
+              <p class="text-[12px] text-[#667085]">
+                Showing 3 per view · {{ wallets.length }} wallets total
+              </p>
+              <div class="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  aria-label="Scroll wallets left"
+                  class="inline-flex h-8 w-8 items-center justify-center rounded-[10px] border border-[#EAECF0] bg-white text-[#475467] hover:bg-[#F9FAFB] cursor-pointer"
+                  @click="scrollWalletCarousel(-1)"
+                >
+                  <ChevronLeft class="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Scroll wallets right"
+                  class="inline-flex h-8 w-8 items-center justify-center rounded-[10px] border border-[#EAECF0] bg-white text-[#475467] hover:bg-[#F9FAFB] cursor-pointer"
+                  @click="scrollWalletCarousel(1)"
+                >
+                  <ChevronRight class="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+
             <div
-              v-for="(w, idx) in wallets"
-              :key="w.id"
-              :class="[
-                'flex flex-col justify-between rounded-[20px] border border-[#F0F2F5] bg-gradient-to-b p-5 transition-shadow hover:shadow-[0_8px_24px_rgba(16,24,40,0.06)]',
-                walletTheme(idx).gradient,
-              ]"
+              ref="walletCarouselRef"
+              class="flex gap-5 overflow-x-auto scroll-smooth snap-x snap-mandatory pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             >
+              <div
+                v-for="(w, idx) in wallets"
+                :key="w.id"
+                :class="[
+                  'flex w-full shrink-0 snap-start flex-col justify-between rounded-[20px] border border-[#F0F2F5] bg-gradient-to-b p-5 transition-shadow hover:shadow-[0_8px_24px_rgba(16,24,40,0.06)] md:w-[calc((100%-20px)/2)] lg:w-[calc((100%-40px)/3)]',
+                  walletTheme(idx).gradient,
+                ]"
+              >
               <!-- Card Top: Colored Icon + Title/Category + Balance -->
               <div class="flex items-start justify-between gap-3">
                 <div class="flex items-center gap-3 min-w-0">
@@ -1102,6 +1136,7 @@ function openBeneficiaryDetail(b: BeneficiaryDto) {
                   <span>View wallet</span>
                   <ArrowRight class="h-3.5 w-3.5" />
                 </button>
+              </div>
               </div>
             </div>
           </div>

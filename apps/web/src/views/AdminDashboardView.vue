@@ -810,19 +810,47 @@
           </div>
 
           <div v-else-if="userDetailTab === 'wallets'" class="rounded-[18px] border border-[#F0F2F5] bg-[#FAFAFB] p-4 space-y-4">
-            <!-- Pastel Gradient Wallet Cards (Exact Figma Manage Users > Wallets) -->
-            <div v-if="userDetail.wallets.length > 0" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              <button
-                v-for="(w, idx) in userDetail.wallets"
-                :key="w.id"
-                type="button"
-                class="flex flex-col justify-between rounded-[16px] border p-5 text-left transition"
-                :class="[
-                  walletTheme(idx).card,
-                  selectedWalletFilter === w.name ? 'ring-2 ring-[#111827]/20' : 'hover:shadow-sm',
-                ]"
-                @click="toggleWalletFilter(w.name)"
+            <!-- Pastel Gradient Wallet Cards (3-per-row slideable carousel) -->
+            <div v-if="userDetail.wallets.length > 0" class="space-y-3">
+              <div v-if="userDetail.wallets.length > 3" class="flex items-center justify-between">
+                <p class="text-[12px] text-[#667085]">
+                  Showing 3 per view · {{ userDetail.wallets.length }} wallets total
+                </p>
+                <div class="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    aria-label="Scroll wallets left"
+                    class="inline-flex h-8 w-8 items-center justify-center rounded-[10px] border border-[#EAECF0] bg-white text-[#475467] hover:bg-[#F9FAFB] cursor-pointer"
+                    @click="scrollAdminWalletCarousel(-1)"
+                  >
+                    <ChevronLeft class="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Scroll wallets right"
+                    class="inline-flex h-8 w-8 items-center justify-center rounded-[10px] border border-[#EAECF0] bg-white text-[#475467] hover:bg-[#F9FAFB] cursor-pointer"
+                    @click="scrollAdminWalletCarousel(1)"
+                  >
+                    <ChevronRight class="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+
+              <div
+                ref="adminWalletCarouselRef"
+                class="flex gap-4 overflow-x-auto scroll-smooth snap-x snap-mandatory pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
               >
+                <button
+                  v-for="(w, idx) in userDetail.wallets"
+                  :key="w.id"
+                  type="button"
+                  class="flex w-full shrink-0 snap-start flex-col justify-between rounded-[16px] border p-5 text-left transition sm:w-[calc((100%-16px)/2)] lg:w-[calc((100%-32px)/3)]"
+                  :class="[
+                    walletTheme(idx).card,
+                    selectedWalletFilter === w.name ? 'ring-2 ring-[#111827]/20' : 'hover:shadow-sm',
+                  ]"
+                  @click="toggleWalletFilter(w.name)"
+                >
                 <div class="flex items-start justify-between gap-3">
                   <div class="flex items-center gap-2.5 min-w-0">
                     <span
@@ -870,7 +898,8 @@
                     Created: {{ formatShortDate(userDetail.createdAt) }}
                   </p>
                 </div>
-              </button>
+                </button>
+              </div>
             </div>
             <div v-else class="rounded-[14px] border border-[#EFEFEF] bg-white p-8 text-center text-[13px] text-[#8E95A2]">
               No wallets created yet.
@@ -1848,6 +1877,12 @@ function toggleWalletFilter(name: string) {
 const userWalletTotalMinor = computed(
   () => userDetail.value?.wallets.reduce((sum, w) => sum + w.balanceMinor, 0) ?? 0
 );
+const adminWalletCarouselRef = ref<HTMLElement | null>(null);
+function scrollAdminWalletCarousel(direction: -1 | 1) {
+  const el = adminWalletCarouselRef.value;
+  if (!el) return;
+  el.scrollBy({ left: direction * Math.max(el.clientWidth * 0.85, 280), behavior: "smooth" });
+}
 const activeUserRulesCount = computed(() => userDetail.value?.splitRules.filter((r) => r.isActive).length ?? 0);
 const kycChecklist = computed(() => {
   const status: KycStatus = userDetail.value?.kycStatus ?? "NOT_STARTED";
