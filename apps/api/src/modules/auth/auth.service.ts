@@ -226,7 +226,7 @@ export async function resendVerificationEmail(email: string) {
 export async function loginUser(
   input: LoginInput,
   meta: RequestMeta,
-  options?: { requireAdmin?: boolean }
+  options?: { requireAdmin?: boolean; requireCustomer?: boolean }
 ) {
   const user = await prisma.user.findUnique({ where: { email: input.email } });
   if (!user || user.deletedAt) {
@@ -260,6 +260,23 @@ export async function loginUser(
       403,
       "ADMIN_REQUIRED",
       "Administrator access required. This account does not have admin privileges."
+    );
+  }
+
+  if (options?.requireCustomer && user.role === "ADMIN") {
+    await recordAuditLog({
+      actorUserId: user.id,
+      actorRole: user.role,
+      action: "CUSTOMER_LOGIN_DENIED_ADMIN",
+      resourceType: "User",
+      resourceId: user.id,
+      ipAddress: meta.ipAddress,
+      userAgent: meta.userAgent,
+    });
+    throw new AppError(
+      403,
+      "USE_ADMIN_PORTAL",
+      "Administrator accounts must sign in through the Admin Portal (/admin/login)."
     );
   }
 

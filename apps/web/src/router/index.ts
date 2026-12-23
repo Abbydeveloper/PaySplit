@@ -49,13 +49,13 @@ export const router = createRouter({
       path: "/dashboard",
       name: "dashboard",
       component: DashboardView,
-      meta: { requiresAuth: true, requiresEmailVerified: true },
+      meta: { requiresAuth: true, requiresCustomer: true, requiresEmailVerified: true },
     },
     {
       path: "/destinations",
       name: "destinations",
       component: WalletsView,
-      meta: { requiresAuth: true, requiresEmailVerified: true },
+      meta: { requiresAuth: true, requiresCustomer: true, requiresEmailVerified: true },
     },
     {
       path: "/wallets",
@@ -65,31 +65,31 @@ export const router = createRouter({
       path: "/splits",
       name: "splits",
       component: SplitRulesView,
-      meta: { requiresAuth: true, requiresEmailVerified: true },
+      meta: { requiresAuth: true, requiresCustomer: true, requiresEmailVerified: true },
     },
     {
       path: "/transactions",
       name: "transactions",
       component: TransactionsView,
-      meta: { requiresAuth: true, requiresEmailVerified: true },
+      meta: { requiresAuth: true, requiresCustomer: true, requiresEmailVerified: true },
     },
     {
       path: "/analytics",
       name: "analytics",
       component: AnalyticsView,
-      meta: { requiresAuth: true, requiresEmailVerified: true },
+      meta: { requiresAuth: true, requiresCustomer: true, requiresEmailVerified: true },
     },
     {
       path: "/notifications",
       name: "notifications",
       component: NotificationsView,
-      meta: { requiresAuth: true, requiresEmailVerified: true },
+      meta: { requiresAuth: true, requiresCustomer: true, requiresEmailVerified: true },
     },
     {
       path: "/settings",
       name: "settings",
       component: SettingsView,
-      meta: { requiresAuth: true, requiresEmailVerified: true },
+      meta: { requiresAuth: true, requiresCustomer: true, requiresEmailVerified: true },
     },
     {
       path: "/admin/login",
@@ -106,16 +106,20 @@ export const router = createRouter({
       path: "/onboarding/profile",
       name: "onboarding-profile",
       component: ProfileSetupView,
-      meta: { requiresAuth: true, requiresEmailVerified: true },
+      meta: { requiresAuth: true, requiresCustomer: true, requiresEmailVerified: true },
     },
     {
       path: "/onboarding/kyc",
       name: "onboarding-kyc",
       component: KycView,
-      meta: { requiresAuth: true, requiresEmailVerified: true },
+      meta: { requiresAuth: true, requiresCustomer: true, requiresEmailVerified: true },
     },
   ],
 });
+
+function defaultHomeForRole(role?: string) {
+  return role === "ADMIN" ? "/admin" : "/dashboard";
+}
 
 router.beforeEach(async (to) => {
   const auth = useAuthStore();
@@ -131,20 +135,29 @@ router.beforeEach(async (to) => {
     return { path: "/login", query: { redirect: to.fullPath } };
   }
 
-  if (to.meta.requiresEmailVerified && auth.isAuthenticated && !auth.isEmailVerified) {
-    return { path: "/verify-email", query: { email: auth.user?.email } };
-  }
-
   if (to.meta.requiresAdmin && auth.user?.role !== "ADMIN") {
     return { path: "/dashboard" };
   }
 
-  if (to.name === "admin-login" && auth.isAuthenticated) {
-    return auth.user?.role === "ADMIN" ? { path: "/admin" } : { path: "/dashboard" };
+  if (to.meta.requiresCustomer && auth.user?.role === "ADMIN") {
+    return { path: "/admin" };
   }
 
-  if (to.meta.guestOnly && auth.isAuthenticated && auth.isEmailVerified) {
-    return { path: "/dashboard" };
+  if (to.meta.requiresEmailVerified && auth.isAuthenticated && !auth.isEmailVerified) {
+    return { path: "/verify-email", query: { email: auth.user?.email } };
+  }
+
+  if (to.name === "admin-login" && auth.isAuthenticated) {
+    return { path: defaultHomeForRole(auth.user?.role) };
+  }
+
+  if (to.meta.guestOnly && auth.isAuthenticated) {
+    if (auth.user?.role === "ADMIN") {
+      return { path: "/admin" };
+    }
+    if (auth.isEmailVerified) {
+      return { path: "/dashboard" };
+    }
   }
 
   return true;

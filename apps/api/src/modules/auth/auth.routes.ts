@@ -78,7 +78,9 @@ authRouter.post("/resend-verification", authRateLimiter, async (req, res) => {
 
 authRouter.post("/login", authRateLimiter, async (req, res) => {
   const input = loginSchema.parse(req.body);
-  const { user, accessToken, refreshToken } = await loginUser(input, getRequestMeta(req));
+  const { user, accessToken, refreshToken } = await loginUser(input, getRequestMeta(req), {
+    requireCustomer: true,
+  });
   setRefreshCookie(res, refreshToken);
   res.status(200).json({ user, accessToken });
 });
