@@ -43,8 +43,16 @@
             </button>
             <div
               v-if="showAlertsPopover"
-              class="absolute right-0 z-40 mt-2 w-[380px] max-w-[92vw] rounded-[16px] border border-[#EAECF0] bg-white shadow-[0_16px_40px_rgba(16,24,40,0.14)]"
+              class="fixed inset-0 z-50 bg-black/35 backdrop-blur-[4px]"
+              @click.self="showAlertsPopover = false"
             >
+              <div
+                class="mx-auto flex w-full max-w-[1280px] justify-end px-4 pt-[76px] sm:px-8"
+                @click.self="showAlertsPopover = false"
+              >
+                <div
+                  class="w-full max-w-[400px] overflow-hidden rounded-[20px] border border-[#EAECF0] bg-white shadow-[0_24px_56px_rgba(16,24,40,0.2)]"
+                >
               <div class="flex items-center justify-between border-b border-[#F2F4F7] px-4 py-3.5">
                 <div class="flex items-center gap-2">
                   <p class="text-[14px] font-semibold text-[#111827]">Notifications</p>
@@ -162,13 +170,15 @@
                 </div>
               </div>
 
-              <div class="flex items-center justify-between border-t border-[#F2F4F7] bg-[#FAFAFB] px-4 py-2.5 rounded-b-[16px] text-[11px]">
+              <div class="flex items-center justify-between border-t border-[#F2F4F7] bg-[#FAFAFB] px-4 py-3 text-[11px]">
                 <button type="button" class="font-medium text-[#33A7F5] hover:underline" @click="openUsersFiltered('PENDING')">
                   Pending KYC Queue
                 </button>
                 <button type="button" class="font-medium text-[#4B5563] hover:text-[#111827]" @click="showAlertsPopover = false; goToTab('ledger')">
                   Full Ledger →
                 </button>
+              </div>
+                </div>
               </div>
             </div>
           </div>
