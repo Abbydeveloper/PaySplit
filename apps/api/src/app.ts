@@ -6,7 +6,7 @@ import helmet from "helmet";
 import { pinoHttp } from "pino-http";
 import swaggerUi from "swagger-ui-express";
 import { openApiSpec } from "./docs/openapi.js";
-import { errorHandler, notFoundHandler } from "./lib/errors.js";
+import { errorHandler, notFoundHandler, requestIdMiddleware } from "./lib/errors.js";
 import { logger } from "./lib/logger.js";
 import { adminRouter } from "./modules/admin/admin.routes.js";
 import { authRouter } from "./modules/auth/auth.routes.js";
@@ -24,6 +24,7 @@ export function createApp() {
 
   app.set("trust proxy", 1);
 
+  app.use(requestIdMiddleware);
   app.use(helmet());
   const corsOrigin = (process.env.APP_URL ?? "http://localhost:5173").replace(/\/+$/, "");
   app.use(

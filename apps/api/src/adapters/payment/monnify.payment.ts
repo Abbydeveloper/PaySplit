@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import type { CurrencyCode, TransactionStatus } from "@paysplit/shared";
 import { getEnv } from "../../config/env.js";
 import { AppError } from "../../lib/errors.js";
+import { logger } from "../../lib/logger.js";
 import type {
   BankAccountResolution,
   BankInfo,
@@ -101,7 +102,9 @@ export class MonnifyPaymentAdapter implements PaymentProvider {
     if (!cfg.apiKey || !cfg.secretKey || !cfg.contractCode) {
       throw new AppError(
         503,
-        "PAYMENT_PROVIDER_NOT_CONFIGURED",
+        "PAYMENT_SERVICE_UNAVAILABLE",
+        "Payment service is temporarily unavailable. Please try again shortly.",
+        undefined,
         "Monnify credentials (MONNIFY_API_KEY, MONNIFY_SECRET_KEY, MONNIFY_CONTRACT_CODE) are not configured."
       );
     }
@@ -130,10 +133,16 @@ export class MonnifyPaymentAdapter implements PaymentProvider {
     }>;
 
     if (!res.ok || !data.requestSuccessful || !data.responseBody?.accessToken) {
+      logger.error(
+        { status: res.status, responseCode: data.responseCode, responseMessage: data.responseMessage },
+        "Monnify authentication failed"
+      );
       throw new AppError(
         502,
-        "PAYMENT_PROVIDER_AUTH_ERROR",
-        data.responseMessage ?? "Failed to authenticate with Monnify."
+        "PAYMENT_SERVICE_UNAVAILABLE",
+        "Payment service is temporarily unavailable. Please try again shortly.",
+        undefined,
+        data.responseMessage ?? `Monnify auth error (${res.status})`
       );
     }
 
@@ -160,10 +169,34 @@ export class MonnifyPaymentAdapter implements PaymentProvider {
 
     const data = (await res.json().catch(() => ({}))) as MonnifyEnvelope<T>;
     if (!res.ok || !data.requestSuccessful || !data.responseBody) {
+      const safePath = path.split("?")[0] ?? path;
+      logger.error(
+        {
+          provider: this.name,
+          path: safePath,
+          status: res.status,
+          responseCode: data.responseCode,
+          responseMessage: data.responseMessage,
+        },
+        "Monnify API request failed"
+      );
+
+      if (safePath.includes("/account/validate") && res.status >= 400 && res.status < 500) {
+        throw new AppError(
+          400,
+          "BANK_ACCOUNT_INVALID",
+          "We couldn't verify that bank account. Please check the bank and 10-digit account number.",
+          undefined,
+          data.responseMessage ?? `Monnify account validation failed (${res.status})`
+        );
+      }
+
       throw new AppError(
-        res.status >= 400 && res.status < 500 ? 400 : 502,
-        "PAYMENT_PROVIDER_ERROR",
-        data.responseMessage ?? `Monnify API error (${res.status}).`
+        502,
+        "PAYMENT_SERVICE_UNAVAILABLE",
+        "Payment service is temporarily unavailable. Please try again shortly.",
+        undefined,
+        data.responseMessage ?? `Monnify API error (${res.status}) on ${safePath}`
       );
     }
 
@@ -204,6 +237,8 @@ export class MonnifyPaymentAdapter implements PaymentProvider {
       throw new AppError(
         502,
         "VIRTUAL_ACCOUNT_PROVISION_FAILED",
+        "We couldn't provision your salary account right now. Please try again shortly.",
+        undefined,
         "Monnify did not return a bank account for the reserved account."
       );
     }
@@ -260,7 +295,9 @@ export class MonnifyPaymentAdapter implements PaymentProvider {
     if (!cfg.sourceAccountNumber) {
       throw new AppError(
         503,
-        "PAYMENT_PROVIDER_NOT_CONFIGURED",
+        "PAYMENT_SERVICE_UNAVAILABLE",
+        "Payment service is temporarily unavailable. Please try again shortly.",
+        undefined,
         "MONNIFY_SOURCE_ACCOUNT_NUMBER is required to initiate disbursements."
       );
     }
