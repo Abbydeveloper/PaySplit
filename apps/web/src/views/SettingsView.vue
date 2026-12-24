@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useQuery } from "@tanstack/vue-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
 import {
   Activity,
   Briefcase,
@@ -74,6 +74,20 @@ const NOTIFICATION_ITEMS: Array<{ key: keyof ChannelToggles; label: string }> = 
 ];
 
 const auth = useAuthStore();
+const queryClient = useQueryClient();
+
+const provisionError = ref("");
+const provisionMutation = useMutation({
+  mutationFn: () => accountsApi.provisionSalaryAccount(),
+  onSuccess: async () => {
+    provisionError.value = "";
+    await queryClient.invalidateQueries({ queryKey: ["salary-account"] });
+  },
+  onError: (err) => {
+    provisionError.value =
+      err instanceof Error ? err.message : "Could not provision salary account. Try again.";
+  },
+});
 
 const salaryQuery = useQuery({
   queryKey: ["salary-account"],
@@ -558,9 +572,24 @@ async function handleChangePassword() {
                     >
                       {{ salaryAccount.accountNumber }}
                     </p>
-                    <p v-else class="mt-1 text-[16px] font-medium text-[#98A2B3]">
-                      Not provisioned yet
-                    </p>
+                    <div v-else class="mt-1 space-y-1.5">
+                      <p class="text-[16px] font-medium text-[#98A2B3]">
+                        Not provisioned yet
+                      </p>
+                      <button
+                        v-if="auth.user?.kycStatus === 'APPROVED'"
+                        type="button"
+                        :disabled="provisionMutation.isPending.value"
+                        class="inline-flex items-center gap-1.5 rounded-[8px] bg-[#33A7F5] px-3 py-1.5 text-[12px] font-medium text-white hover:bg-[#2986C4] disabled:opacity-60 transition-colors cursor-pointer"
+                        @click="provisionMutation.mutate()"
+                      >
+                        <Loader2 v-if="provisionMutation.isPending.value" class="h-3.5 w-3.5 animate-spin" />
+                        <span>{{ provisionMutation.isPending.value ? "Provisioning..." : "Provision Account" }}</span>
+                      </button>
+                      <p v-if="provisionError" class="text-[11px] text-rose-500">
+                        {{ provisionError }}
+                      </p>
+                    </div>
                   </div>
 
                   <button

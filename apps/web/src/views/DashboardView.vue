@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { formatMinorUnits } from "@paysplit/shared";
-import { useQuery } from "@tanstack/vue-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
 import {
   ArrowRight,
   Bell,
@@ -27,6 +27,20 @@ import { splitsApi } from "@/lib/splits.api";
 import { useAuthStore } from "@/stores/auth.store";
 
 const auth = useAuthStore();
+const queryClient = useQueryClient();
+
+const provisionError = ref("");
+const provisionMutation = useMutation({
+  mutationFn: () => accountsApi.provisionSalaryAccount(),
+  onSuccess: async () => {
+    provisionError.value = "";
+    await queryClient.invalidateQueries({ queryKey: ["salary-account"] });
+  },
+  onError: (err) => {
+    provisionError.value =
+      err instanceof Error ? err.message : "Could not provision salary account. Try again.";
+  },
+});
 
 const hideBalance = ref(false);
 const showAccountModal = ref(false);
@@ -461,14 +475,26 @@ const cashFlowMonths = computed(() => {
             >
               View Account Details
             </button>
+            <button
+              v-else-if="auth.user?.kycStatus === 'APPROVED'"
+              type="button"
+              :disabled="provisionMutation.isPending.value"
+              class="font-medium text-[#33A7F5] hover:underline disabled:opacity-60 cursor-pointer"
+              @click="provisionMutation.mutate()"
+            >
+              {{ provisionMutation.isPending.value ? "Provisioning..." : "Provision Account" }}
+            </button>
             <RouterLink
               v-else
-              to="/destinations"
+              to="/kyc"
               class="font-medium text-[#33A7F5] hover:underline"
             >
-              Provision Account
+              Verify KYC
             </RouterLink>
           </div>
+          <p v-if="provisionError" class="mt-1 text-[11px] text-rose-500">
+            {{ provisionError }}
+          </p>
         </div>
 
         <!-- Col 2: Split Allocation -->
