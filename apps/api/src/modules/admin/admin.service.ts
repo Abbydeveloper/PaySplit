@@ -5,6 +5,7 @@ import { recordAuditLog } from "../../lib/audit.js";
 import { AppError } from "../../lib/errors.js";
 import { prisma } from "../../lib/prisma.js";
 import { getAccountBalances, postSalaryDepositCredit } from "../ledger/ledger.service.js";
+import { ensureSalaryAccountProvisioned } from "../salary-account/salary-account.service.js";
 import { executeSplitForUser, retryFailedSplitItem } from "../splits/splits.service.js";
 
 interface RequestMeta {
@@ -257,6 +258,10 @@ export async function overrideUserKycStatus(
     userAgent: meta.userAgent,
     metadata: { status: input.status, reason: input.reason },
   });
+
+  if (input.status === "APPROVED") {
+    await ensureSalaryAccountProvisioned(targetUserId, meta);
+  }
 
   return updated;
 }

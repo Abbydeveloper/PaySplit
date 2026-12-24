@@ -10,6 +10,7 @@ import { AppError } from "../../lib/errors.js";
 import { logger } from "../../lib/logger.js";
 import { prisma } from "../../lib/prisma.js";
 import type { RequestMeta } from "../auth/auth.service.js";
+import { ensureSalaryAccountProvisioned } from "../salary-account/salary-account.service.js";
 import type { SubmitIdentityInput, SubmitLivenessRequest } from "./kyc.schemas.js";
 
 function toPublicKycRecord(record: KycRecord) {
@@ -271,6 +272,10 @@ export async function submitLivenessVerification(
     return nextRecord;
   });
 
+  if (updated.status === "APPROVED") {
+    await ensureSalaryAccountProvisioned(userId, meta);
+  }
+
   await notifyKycOutcome({
     userId,
     email: record.user.email,
@@ -377,6 +382,10 @@ export async function processKycWebhook(
       tx
     );
   });
+
+  if (event.status === "APPROVED") {
+    await ensureSalaryAccountProvisioned(record.userId);
+  }
 
   await notifyKycOutcome({
     userId: record.userId,

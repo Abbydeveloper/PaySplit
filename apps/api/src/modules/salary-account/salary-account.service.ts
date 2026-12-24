@@ -2,12 +2,13 @@ import { getPaymentProvider } from "../../adapters/payment/index.js";
 import { recordAuditLog } from "../../lib/audit.js";
 import { decryptPii } from "../../lib/crypto.js";
 import { AppError } from "../../lib/errors.js";
+import { logger } from "../../lib/logger.js";
 import { prisma } from "../../lib/prisma.js";
 import { createUserLedgerAccount, getAccountBalance } from "../ledger/ledger.service.js";
 
 interface RequestMeta {
-  ipAddress?: string;
-  userAgent?: string;
+  ipAddress?: string | null;
+  userAgent?: string | null;
 }
 
 export async function getSalaryAccountForUser(userId: string) {
@@ -16,6 +17,13 @@ export async function getSalaryAccountForUser(userId: string) {
   });
 
   if (!account) {
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { kycStatus: true },
+    });
+    if (user?.kycStatus === "APPROVED") {
+      return ensureSalaryAccountProvisioned(userId);
+    }
     return null;
   }
 
@@ -32,6 +40,15 @@ export async function getSalaryAccountForUser(userId: string) {
     balanceMinor: Number(balanceMinor),
     createdAt: account.createdAt,
   };
+}
+
+export async function ensureSalaryAccountProvisioned(userId: string, meta: RequestMeta = {}) {
+  try {
+    return await provisionSalaryAccount(userId, meta);
+  } catch (err) {
+    logger.warn({ err, userId }, "Auto-provisioning salary account deferred");
+    return null;
+  }
 }
 
 export async function provisionSalaryAccount(userId: string, meta: RequestMeta) {
