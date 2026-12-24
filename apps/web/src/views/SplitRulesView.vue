@@ -448,20 +448,51 @@ const retryMutation = useMutation({
                     </button>
                     <button
                       type="button"
-                      class="rounded-lg p-1.5 text-[#7C7C7C] hover:bg-[#F5F5F5] hover:text-[#111827] cursor-pointer"
+                      :disabled="
+                        toggleRuleMutation.isPending.value &&
+                        toggleRuleMutation.variables.value?.id === r.id
+                      "
+                      class="rounded-lg p-1.5 text-[#7C7C7C] hover:bg-[#F5F5F5] hover:text-[#111827] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
                       :title="r.status === 'ACTIVE' ? 'Pause rule' : 'Resume rule'"
                       @click="toggleRuleMutation.mutate(r)"
                     >
-                      <Pause v-if="r.status === 'ACTIVE'" class="h-3.5 w-3.5" />
+                      <Loader2
+                        v-if="
+                          toggleRuleMutation.isPending.value &&
+                          toggleRuleMutation.variables.value?.id === r.id
+                        "
+                        class="h-3.5 w-3.5 animate-spin text-[#33A7F5]"
+                      />
+                      <Pause v-else-if="r.status === 'ACTIVE'" class="h-3.5 w-3.5" />
                       <Play v-else class="h-3.5 w-3.5" />
                     </button>
                     <button
                       type="button"
-                      class="rounded-lg p-1.5 text-[#9A9A9A] hover:bg-rose-50 hover:text-rose-500 cursor-pointer"
+                      :disabled="
+                        deleteRuleMutation.isPending.value &&
+                        deleteRuleMutation.variables.value === r.id
+                      "
+                      class="inline-flex items-center gap-1 rounded-lg p-1.5 text-[#9A9A9A] hover:bg-rose-50 hover:text-rose-500 disabled:cursor-not-allowed disabled:opacity-70 cursor-pointer"
                       title="Delete rule"
                       @click="deleteRuleMutation.mutate(r.id)"
                     >
-                      <Trash2 class="h-3.5 w-3.5" />
+                      <Loader2
+                        v-if="
+                          deleteRuleMutation.isPending.value &&
+                          deleteRuleMutation.variables.value === r.id
+                        "
+                        class="h-3.5 w-3.5 animate-spin text-rose-500"
+                      />
+                      <Trash2 v-else class="h-3.5 w-3.5" />
+                      <span
+                        v-if="
+                          deleteRuleMutation.isPending.value &&
+                          deleteRuleMutation.variables.value === r.id
+                        "
+                        class="text-[10.5px] font-medium text-rose-500"
+                      >
+                        Deleting...
+                      </span>
                     </button>
                   </div>
                 </td>
@@ -537,11 +568,27 @@ const retryMutation = useMutation({
                   <button
                     v-if="item.status === 'FAILED' && item.destinationType === 'BENEFICIARY'"
                     type="button"
-                    class="inline-flex items-center gap-1 rounded-lg bg-[#EBF6FE] px-2 py-1 text-[10px] font-semibold text-[#1F6493] hover:bg-[#D6EDFD] cursor-pointer"
+                    :disabled="
+                      retryMutation.isPending.value &&
+                      retryMutation.variables.value === item.id
+                    "
+                    class="inline-flex items-center gap-1 rounded-lg bg-[#EBF6FE] px-2 py-1 text-[10px] font-semibold text-[#1F6493] hover:bg-[#D6EDFD] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
                     @click="retryMutation.mutate(item.id)"
                   >
-                    <RefreshCw class="h-3 w-3" />
-                    Retry
+                    <Loader2
+                      v-if="
+                        retryMutation.isPending.value &&
+                        retryMutation.variables.value === item.id
+                      "
+                      class="h-3 w-3 animate-spin"
+                    />
+                    <RefreshCw v-else class="h-3 w-3" />
+                    {{
+                      retryMutation.isPending.value &&
+                      retryMutation.variables.value === item.id
+                        ? "Retrying..."
+                        : "Retry"
+                    }}
                   </button>
                 </div>
               </div>

@@ -1440,10 +1440,30 @@ function openBeneficiaryDetail(b: BeneficiaryDto) {
                       <button
                         type="button"
                         aria-label="Delete beneficiary"
-                        class="rounded-lg p-1.5 text-[#EF4444] hover:bg-rose-50 cursor-pointer"
+                        :disabled="
+                          deleteBeneficiaryMutation.isPending.value &&
+                          deleteBeneficiaryMutation.variables.value === b.id
+                        "
+                        class="inline-flex items-center gap-1 rounded-lg p-1.5 text-[#EF4444] hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-70 cursor-pointer"
                         @click="deleteBeneficiaryMutation.mutate(b.id)"
                       >
-                        <Trash2 class="h-4 w-4" />
+                        <Loader2
+                          v-if="
+                            deleteBeneficiaryMutation.isPending.value &&
+                            deleteBeneficiaryMutation.variables.value === b.id
+                          "
+                          class="h-4 w-4 animate-spin"
+                        />
+                        <Trash2 v-else class="h-4 w-4" />
+                        <span
+                          v-if="
+                            deleteBeneficiaryMutation.isPending.value &&
+                            deleteBeneficiaryMutation.variables.value === b.id
+                          "
+                          class="text-[11.5px] font-medium"
+                        >
+                          Deleting...
+                        </span>
                       </button>
                     </div>
                   </td>

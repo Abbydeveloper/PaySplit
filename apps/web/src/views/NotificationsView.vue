@@ -85,8 +85,9 @@ const markAllMutation = useMutation({
             class="inline-flex items-center gap-1.5 rounded-xl border border-[#E1E1E1] bg-white px-4 py-2 text-xs font-semibold text-[#414141] hover:bg-[#F5F5F5] disabled:opacity-60 cursor-pointer"
             @click="markAllMutation.mutate()"
           >
-            <CheckCheck class="h-3.5 w-3.5 text-[#33A7F5]" />
-            <span>Mark all read</span>
+            <Loader2 v-if="markAllMutation.isPending.value" class="h-3.5 w-3.5 animate-spin text-[#33A7F5]" />
+            <CheckCheck v-else class="h-3.5 w-3.5 text-[#33A7F5]" />
+            <span>{{ markAllMutation.isPending.value ? "Marking..." : "Mark all read" }}</span>
           </button>
         </div>
       </div>
@@ -141,10 +142,20 @@ const markAllMutation = useMutation({
               v-if="!n.readAt"
               type="button"
               :disabled="markReadMutation.isPending.value"
-              class="shrink-0 rounded-xl border border-[#D6EDFD] bg-white px-3 py-1.5 text-xs font-semibold text-[#33A7F5] hover:bg-[#EBF6FE] disabled:opacity-60 cursor-pointer"
+              class="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-[#D6EDFD] bg-white px-3 py-1.5 text-xs font-semibold text-[#33A7F5] hover:bg-[#EBF6FE] disabled:opacity-60 cursor-pointer"
               @click="markReadMutation.mutate(n.id)"
             >
-              Mark read
+              <Loader2
+                v-if="markReadMutation.isPending.value && markReadMutation.variables.value === n.id"
+                class="h-3 w-3 animate-spin"
+              />
+              <span>
+                {{
+                  markReadMutation.isPending.value && markReadMutation.variables.value === n.id
+                    ? "Marking..."
+                    : "Mark read"
+                }}
+              </span>
             </button>
           </li>
         </ul>
