@@ -54,6 +54,45 @@ const createdWalletId = ref<string | null>(null);
 
 // Step 3: First Recipient / Beneficiary
 const bankCode = ref("");
+const bankSearch = ref("");
+const bankDropdownOpen = ref(false);
+const bankListRef = ref<HTMLDivElement | null>(null);
+
+const filteredBanks = computed(() => {
+  const q = bankSearch.value.trim().toLowerCase();
+  const list = banks.value;
+  if (!q) return list;
+  const rank = (name: string) => {
+    const n = name.toLowerCase();
+    if (n.startsWith(q)) return 0;
+    if (n.split(/\s+/).some((w) => w.startsWith(q))) return 1;
+    return 2;
+  };
+  return list
+    .filter((b) => b.name.toLowerCase().includes(q))
+    .sort((a, b) => rank(a.name) - rank(b.name) || a.name.localeCompare(b.name));
+});
+
+function onBankSearchInput() {
+  bankCode.value = "";
+  resolvedAccountName.value = "";
+  bankDropdownOpen.value = true;
+  if (bankListRef.value) {
+    bankListRef.value.scrollTop = 0;
+  }
+}
+
+function selectBank(bank: { code: string; name: string }) {
+  bankCode.value = bank.code;
+  bankSearch.value = bank.name;
+  bankDropdownOpen.value = false;
+}
+
+function closeBankDropdownSoon() {
+  window.setTimeout(() => {
+    bankDropdownOpen.value = false;
+  }, 150);
+}
 const accountNumber = ref("");
 const resolvedAccountName = ref("");
 const resolvingAccount = ref(false);
@@ -772,16 +811,46 @@ async function submitStep4() {
                 Bank Name *
               </label>
               <div class="relative">
-                <select
-                  v-model="bankCode"
-                  class="h-[44px] w-full appearance-none rounded-[12px] border border-[#E4E7EC] bg-white pl-3.5 pr-9 text-[13.5px] text-[#101828] focus:border-[#33A7F5] focus:outline-none"
-                >
-                  <option value="">e.g Access bank</option>
-                  <option v-for="b in banks" :key="b.code" :value="b.code">{{ b.name }}</option>
-                </select>
+                <input
+                  v-model="bankSearch"
+                  type="text"
+                  autocomplete="off"
+                  placeholder="Type to search bank (e.g. Access Bank)"
+                  class="h-[44px] w-full rounded-[12px] border border-[#E4E7EC] bg-white pl-3.5 pr-9 text-[13.5px] text-[#101828] focus:border-[#33A7F5] focus:outline-none"
+                  @focus="bankDropdownOpen = true"
+                  @input="onBankSearchInput"
+                  @blur="closeBankDropdownSoon"
+                  @keydown.esc="bankDropdownOpen = false"
+                />
                 <ChevronDown
                   class="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#667085]"
                 />
+                <div
+                  v-if="bankDropdownOpen"
+                  ref="bankListRef"
+                  class="absolute left-0 right-0 top-[calc(100%+4px)] z-30 max-h-52 overflow-y-auto rounded-[12px] border border-[#E4E7EC] bg-white py-1 shadow-[0_12px_28px_rgba(16,24,40,0.12)]"
+                >
+                  <button
+                    v-for="b in filteredBanks"
+                    :key="b.code"
+                    type="button"
+                    class="flex w-full items-center justify-between px-3.5 py-2 text-left text-[13.5px] transition-colors cursor-pointer"
+                    :class="
+                      bankCode === b.code
+                        ? 'bg-[#EEF8FF] font-medium text-[#0284C7]'
+                        : 'text-[#101828] hover:bg-[#F9FAFB]'
+                    "
+                    @mousedown.prevent="selectBank(b)"
+                  >
+                    <span>{{ b.name }}</span>
+                  </button>
+                  <p
+                    v-if="filteredBanks.length === 0"
+                    class="px-3.5 py-2.5 text-[12.5px] text-[#667085]"
+                  >
+                    No matching banks found.
+                  </p>
+                </div>
               </div>
             </div>
 
