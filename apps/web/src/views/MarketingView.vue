@@ -3,10 +3,10 @@ import {
   ArrowRight,
   Check,
   CheckCircle2,
-  Mail,
-  MapPin,
+  Clock,
   Menu,
-  Phone,
+  MessageSquare,
+  ShieldCheck,
   Wifi,
   X,
 } from "lucide-vue-next";
@@ -124,16 +124,13 @@ const contactName = ref("");
 const contactEmail = ref("");
 const contactMessage = ref("");
 const contactSubmitted = ref(false);
+const lastSubmittedEmail = ref("");
 
 function submitContact() {
   if (!contactName.value.trim() || !contactEmail.value.trim() || !contactMessage.value.trim()) {
     return;
   }
-  const subject = encodeURIComponent(`PaySplit enquiry from ${contactName.value.trim()}`);
-  const body = encodeURIComponent(
-    `${contactMessage.value.trim()}\n\n— ${contactName.value.trim()} (${contactEmail.value.trim()})`
-  );
-  window.location.href = `mailto:support@paysplit.app?subject=${subject}&body=${body}`;
+  lastSubmittedEmail.value = contactEmail.value.trim();
   contactSubmitted.value = true;
   contactName.value = "";
   contactEmail.value = "";
@@ -636,24 +633,41 @@ function submitContact() {
               onboarding.
             </p>
             <div class="mt-8 space-y-4 text-[14px] text-[#344054]">
-              <a href="mailto:support@paysplit.app" class="flex items-center gap-3 hover:text-[#33A7F5]">
-                <span class="flex h-10 w-10 items-center justify-center rounded-xl border border-black/[0.06] bg-white text-[#111111]">
-                  <Mail class="h-4 w-4" />
+              <div class="flex items-start gap-3">
+                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-black/[0.06] bg-white text-[#111111]">
+                  <MessageSquare class="h-4 w-4" />
                 </span>
-                <span>support@paysplit.app</span>
-              </a>
-              <a href="tel:+2348007297754" class="flex items-center gap-3 hover:text-[#33A7F5]">
-                <span class="flex h-10 w-10 items-center justify-center rounded-xl border border-black/[0.06] bg-white text-[#111111]">
-                  <Phone class="h-4 w-4" />
-                </span>
-                <span>+234 800 729 7754</span>
-              </a>
-              <div class="flex items-center gap-3">
-                <span class="flex h-10 w-10 items-center justify-center rounded-xl border border-black/[0.06] bg-white text-[#111111]">
-                  <MapPin class="h-4 w-4" />
-                </span>
-                <span>Victoria Island, Lagos, Nigeria</span>
+                <div>
+                  <p class="font-medium text-[#111111]">Direct Enquiry Form</p>
+                  <p class="text-[13px] text-[#667085]">
+                    Drop your question using the form and we'll follow up at your email address.
+                  </p>
+                </div>
               </div>
+              <div class="flex items-start gap-3">
+                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-black/[0.06] bg-white text-[#111111]">
+                  <Clock class="h-4 w-4" />
+                </span>
+                <div>
+                  <p class="font-medium text-[#111111]">Fast Response</p>
+                  <p class="text-[13px] text-[#667085]">
+                    Typical reply within 1 business day for onboarding, KYC, and split rule help.
+                  </p>
+                </div>
+              </div>
+              <RouterLink to="/app" class="flex items-start gap-3 group">
+                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-black/[0.06] bg-white text-[#111111] group-hover:border-[#33A7F5] group-hover:text-[#33A7F5] transition-colors">
+                  <ShieldCheck class="h-4 w-4" />
+                </span>
+                <div>
+                  <p class="font-medium text-[#111111] group-hover:text-[#33A7F5] transition-colors">
+                    Self-Service Member Portal
+                  </p>
+                  <p class="text-[13px] text-[#667085]">
+                    Sign in to manage verification, wallets, split rules, and transaction receipts.
+                  </p>
+                </div>
+              </RouterLink>
             </div>
           </div>
 
@@ -663,9 +677,9 @@ function submitContact() {
                 <span class="flex h-14 w-14 items-center justify-center rounded-full bg-[#ECFDF3] text-[#16A34A]">
                   <CheckCircle2 class="h-7 w-7" />
                 </span>
-                <h3 class="mt-4 text-[20px] font-medium text-[#111111]">Your email is ready to send</h3>
+                <h3 class="mt-4 text-[20px] font-medium text-[#111111]">Message received</h3>
                 <p class="mt-1.5 max-w-[360px] text-[14px] text-[#667085]">
-                  We opened your email client addressed to support@paysplit.app.
+                  Thanks for reaching out. We'll reply to <span class="font-medium text-[#111111]">{{ lastSubmittedEmail }}</span> as soon as possible.
                 </p>
                 <button
                   type="button"
