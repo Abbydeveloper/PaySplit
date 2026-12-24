@@ -357,15 +357,15 @@ async function submitStep4() {
   <!-- MODE 1: Top-Right Anchored Complete Onboarding Modal (exact Figma 420 × 581) -->
   <div
     v-if="open && mode === 'overview'"
-    class="fixed inset-0 z-50 bg-black/40 backdrop-blur-[6px]"
+    class="fixed inset-0 z-50 overflow-y-auto bg-black/40 backdrop-blur-[6px]"
     @click.self="closeModal"
   >
-    <div class="mx-auto flex max-w-[1280px] justify-end px-4 pt-[30px] sm:px-6 lg:px-8">
+    <div class="mx-auto flex max-w-[1280px] justify-end px-4 py-6 sm:px-6 lg:px-8">
       <div
-        class="w-full max-w-[420px] overflow-hidden rounded-[24px] bg-white shadow-[0_24px_56px_rgba(16,24,40,0.18)]"
+        class="flex max-h-[90dvh] w-full max-w-[420px] flex-col overflow-hidden rounded-[24px] bg-white shadow-[0_24px_56px_rgba(16,24,40,0.18)]"
       >
         <!-- Header -->
-        <div class="flex items-center justify-between border-b border-[#EAECF0] px-6 py-5">
+        <div class="flex shrink-0 items-center justify-between border-b border-[#EAECF0] px-6 py-4 sm:py-5">
           <h2 class="text-[18px] leading-[24px] font-medium text-[#101828]">
             Complete Onboarding
           </h2>
@@ -380,7 +380,7 @@ async function submitStep4() {
         </div>
 
         <!-- Body -->
-        <div class="space-y-5 px-6 py-6">
+        <div class="flex-1 space-y-5 overflow-y-auto px-6 py-5">
           <!-- Progress Summary Row with Donut -->
           <div class="flex items-center justify-between gap-4 border-b border-[#EAECF0] pb-5">
             <div class="min-w-0">
@@ -517,14 +517,14 @@ async function submitStep4() {
   <!-- MODE 2: Centered 4-Step Configure your Salary Partitions Wizard (exact Figma) -->
   <div
     v-else-if="open && mode === 'checklist'"
-    class="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-[6px]"
+    class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/45 p-4 backdrop-blur-[6px]"
     @click.self="closeModal"
   >
     <div
-      class="relative w-full max-w-[580px] overflow-hidden rounded-[24px] bg-white shadow-[0_24px_56px_rgba(16,24,40,0.2)]"
+      class="relative flex max-h-[90dvh] w-full max-w-[580px] flex-col overflow-hidden rounded-[24px] bg-white shadow-[0_24px_56px_rgba(16,24,40,0.2)]"
     >
       <!-- Subtle top ambient glow + Close button -->
-      <div class="relative bg-gradient-to-b from-[#F4F9FE] to-white px-7 pt-7 pb-5 text-center">
+      <div class="relative shrink-0 bg-gradient-to-b from-[#F4F9FE] to-white px-5 pt-6 pb-4 text-center sm:px-7 sm:pt-7 sm:pb-5">
         <button
           type="button"
           aria-label="Close setup wizard"
@@ -577,7 +577,7 @@ async function submitStep4() {
       </div>
 
       <!-- Wizard Form Body -->
-      <div class="px-7 pb-7 pt-2">
+      <div class="flex-1 overflow-y-auto px-5 pb-6 pt-2 sm:px-7 sm:pb-7">
         <div
           v-if="errorMsg"
           class="mb-4 rounded-[12px] border border-red-200 bg-red-50 px-3.5 py-2.5 text-[12.5px] text-red-700"

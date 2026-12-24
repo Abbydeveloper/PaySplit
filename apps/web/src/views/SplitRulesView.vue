@@ -554,11 +554,11 @@ const retryMutation = useMutation({
     <!-- Figma Create Split Rule Modal -->
     <div
       v-if="showCreateModal"
-      class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-[2px]"
+      class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/40 p-4 backdrop-blur-[2px]"
       @click.self="showCreateModal = false"
     >
-      <div class="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
-        <div class="flex items-start justify-between">
+      <div class="flex max-h-[90dvh] w-full max-w-md flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+        <div class="flex shrink-0 items-start justify-between border-b border-[#F2F4F7] px-6 py-4">
           <div>
             <h3 class="text-base font-semibold text-[#111827]">Create Split Rule</h3>
             <p class="mt-0.5 text-xs text-[#7C7C7C]">
@@ -574,7 +574,7 @@ const retryMutation = useMutation({
           </button>
         </div>
 
-        <form class="mt-5 space-y-4" @submit.prevent="createRuleMutation.mutate()">
+        <form class="flex-1 space-y-4 overflow-y-auto px-6 py-5" @submit.prevent="createRuleMutation.mutate()">
           <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div class="sm:col-span-2">
               <label class="block text-xs font-medium text-[#414141]">Rule Name *</label>
@@ -725,11 +725,11 @@ const retryMutation = useMutation({
     <!-- Edit Split Rule Modal -->
     <div
       v-if="editingRule"
-      class="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-[6px]"
+      class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/45 p-4 backdrop-blur-[6px]"
       @click.self="editingRule = null"
     >
-      <div class="w-full max-w-md rounded-[24px] bg-white p-6 shadow-[0_24px_56px_rgba(16,24,40,0.2)]">
-        <div class="flex items-start justify-between">
+      <div class="flex max-h-[90dvh] w-full max-w-md flex-col overflow-hidden rounded-[24px] bg-white shadow-[0_24px_56px_rgba(16,24,40,0.2)]">
+        <div class="flex shrink-0 items-start justify-between border-b border-[#F2F4F7] px-6 py-4">
           <div>
             <h3 class="text-[17px] font-semibold text-[#101828]">Edit Split Rule</h3>
             <p class="mt-0.5 text-[12.5px] text-[#667085]">
@@ -745,7 +745,7 @@ const retryMutation = useMutation({
           </button>
         </div>
 
-        <form class="mt-5 space-y-4" @submit.prevent="updateRuleMutation.mutate()">
+        <form class="flex-1 space-y-4 overflow-y-auto px-6 py-5" @submit.prevent="updateRuleMutation.mutate()">
           <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div class="sm:col-span-2">
               <label class="block text-xs font-medium text-[#414141]">Rule Name *</label>

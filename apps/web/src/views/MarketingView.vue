@@ -151,7 +151,7 @@ function submitContact() {
          ================================================================ -->
     <section
       id="home"
-      class="relative flex min-h-[100svh] flex-col justify-between overflow-hidden bg-[#ECEFF4]"
+      class="relative flex flex-col overflow-hidden bg-[#ECEFF4]"
     >
       <!-- Exact Figma Diagonal Studio Light Shafts & Silvery Shadow Backdrop -->
       <div
@@ -289,7 +289,7 @@ function submitContact() {
       </div>
 
       <!-- Center Headline + Subtitle + Buttons (Exact Figma Composition) -->
-      <div class="relative z-20 mx-auto flex w-full max-w-[1080px] flex-col items-center px-5 pt-10 pb-8 text-center sm:pt-14 lg:pt-16">
+      <div class="relative z-20 mx-auto flex w-full max-w-[1080px] flex-col items-center px-5 pt-8 pb-4 text-center sm:pt-12 lg:pt-14">
         <div class="relative inline-flex flex-col items-center">
           <h1
             class="relative z-10 text-[38px] leading-[1.06] tracking-[-0.03em] text-[#111111] sm:text-[62px] lg:text-[84px]"
@@ -325,7 +325,7 @@ function submitContact() {
       </div>
 
       <!-- Bottom 3 Overlapping Minimal Cards (Exact Figma Layout) -->
-      <div class="relative z-20 mx-auto mt-auto flex w-full max-w-[1060px] items-end justify-center px-4 pt-6 sm:px-8">
+      <div class="relative z-20 mx-auto mt-8 flex w-full max-w-[1060px] items-end justify-center px-4 pt-2 sm:mt-10 sm:px-8 lg:mt-12">
         <!-- Left Sky-Blue Glassmorphic Card -->
         <div
           class="hidden sm:flex relative z-10 -mr-14 h-[185px] w-[320px] flex-col justify-between rounded-t-[24px] border border-b-0 border-white/65 bg-gradient-to-br from-[#89CEF9]/85 via-[#68BFF8]/90 to-[#48AEF6] p-7 text-white shadow-[0_-10px_40px_rgba(51,167,245,0.25)] backdrop-blur-md lg:h-[205px] lg:w-[360px]"
@@ -778,11 +778,11 @@ function submitContact() {
     <!-- Blog Reader Modal -->
     <div
       v-if="activePost"
-      class="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-sm"
+      class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/45 p-4 backdrop-blur-sm"
       @click.self="activePost = null"
     >
-      <div class="max-h-[85vh] w-full max-w-[640px] overflow-y-auto rounded-[24px] bg-white p-7 shadow-2xl sm:p-9">
-        <div class="flex items-center justify-between gap-4">
+      <div class="flex max-h-[85dvh] w-full max-w-[640px] flex-col overflow-hidden rounded-[24px] bg-white shadow-2xl">
+        <div class="flex shrink-0 items-center justify-between gap-4 border-b border-black/5 px-6 py-4 sm:px-8">
           <span class="rounded-full bg-[#EBF6FE] px-3 py-1 text-[12px] font-semibold text-[#1465A3]">
             {{ activePost.tag }} • {{ activePost.readTime }}
           </span>
@@ -795,12 +795,14 @@ function submitContact() {
             <X class="h-5 w-5" />
           </button>
         </div>
-        <h3 class="mt-4 text-[24px] font-medium leading-[1.3] text-[#111111]">{{ activePost.title }}</h3>
-        <p class="mt-1.5 text-[12px] text-[#8A94A6]">{{ activePost.date }}</p>
-        <div class="mt-6 space-y-4 text-[15px] leading-[1.75] text-[#475467]">
-          <p v-for="(paragraph, i) in activePost.body" :key="i">{{ paragraph }}</p>
+        <div class="flex-1 overflow-y-auto px-6 py-5 sm:px-8">
+          <h3 class="text-[22px] font-medium leading-[1.3] text-[#111111] sm:text-[24px]">{{ activePost.title }}</h3>
+          <p class="mt-1.5 text-[12px] text-[#8A94A6]">{{ activePost.date }}</p>
+          <div class="mt-5 space-y-4 text-[15px] leading-[1.75] text-[#475467]">
+            <p v-for="(paragraph, i) in activePost.body" :key="i">{{ paragraph }}</p>
+          </div>
         </div>
-        <div class="mt-8 flex items-center justify-between border-t border-black/5 pt-5">
+        <div class="flex shrink-0 items-center justify-between border-t border-black/5 px-6 py-4 sm:px-8">
           <button
             type="button"
             class="cursor-pointer text-[13px] font-medium text-[#667085] hover:text-[#111111]"

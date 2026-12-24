@@ -287,15 +287,15 @@ async function handleLogout() {
     <!-- Figma Profile & Account Modal (400 × 418, top-right anchored) -->
     <div
       v-if="profileModalOpen"
-      class="fixed inset-0 z-50 bg-black/40 backdrop-blur-[6px]"
+      class="fixed inset-0 z-50 overflow-y-auto bg-black/40 backdrop-blur-[6px]"
       @click.self="profileModalOpen = false"
     >
       <div
-        class="mx-auto flex w-full max-w-[1280px] justify-end px-4 pt-[30px] sm:px-6 lg:px-8"
+        class="mx-auto flex w-full max-w-[1280px] justify-end px-4 py-6 sm:px-6 lg:px-8"
         @click.self="profileModalOpen = false"
       >
         <div
-          class="w-full max-w-[400px] overflow-hidden rounded-[24px] bg-white shadow-[0_24px_56px_rgba(16,24,40,0.18)]"
+          class="flex max-h-[90dvh] w-full max-w-[400px] flex-col overflow-hidden rounded-[24px] bg-white shadow-[0_24px_56px_rgba(16,24,40,0.18)]"
         >
           <!-- Header (89px) -->
           <div class="flex items-center justify-between gap-3 border-b border-[#EAECF0] px-6 py-6">
@@ -414,15 +414,15 @@ async function handleLogout() {
     <!-- Figma Sign Out Confirmation Modal (400 × 225, top-right anchored) -->
     <div
       v-if="confirmSignOut"
-      class="fixed inset-0 z-50 bg-black/40 backdrop-blur-[6px]"
+      class="fixed inset-0 z-50 overflow-y-auto bg-black/40 backdrop-blur-[6px]"
       @click.self="!signingOut && (confirmSignOut = false)"
     >
       <div
-        class="mx-auto flex w-full max-w-[1280px] justify-end px-4 pt-[30px] sm:px-6 lg:px-8"
+        class="mx-auto flex w-full max-w-[1280px] justify-end px-4 py-6 sm:px-6 lg:px-8"
         @click.self="!signingOut && (confirmSignOut = false)"
       >
         <div
-          class="w-full max-w-[400px] overflow-hidden rounded-[24px] bg-white shadow-[0_24px_56px_rgba(16,24,40,0.18)]"
+          class="max-h-[90dvh] w-full max-w-[400px] overflow-y-auto rounded-[24px] bg-white shadow-[0_24px_56px_rgba(16,24,40,0.18)]"
         >
           <div class="px-6 pt-7 pb-6 text-left">
             <h3 class="text-[22px] leading-[28px] font-medium tracking-[-0.01em] text-[#101828]">
@@ -459,15 +459,15 @@ async function handleLogout() {
     <!-- Top-Right Notifications Popover -->
     <div
       v-if="notificationsPopoverOpen"
-      class="fixed inset-0 z-50 bg-black/35 backdrop-blur-[4px]"
+      class="fixed inset-0 z-50 overflow-y-auto bg-black/35 backdrop-blur-[4px]"
       @click.self="notificationsPopoverOpen = false"
     >
       <div
-        class="mx-auto flex w-full max-w-[1280px] justify-end px-4 pt-[30px] sm:px-6 lg:px-8"
+        class="mx-auto flex w-full max-w-[1280px] justify-end px-4 py-6 sm:px-6 lg:px-8"
         @click.self="notificationsPopoverOpen = false"
       >
         <div
-          class="w-full max-w-[340px] overflow-hidden rounded-[16px] border border-[#EAECF0] bg-white shadow-[0_20px_48px_rgba(16,24,40,0.18)]"
+          class="flex max-h-[85dvh] w-full max-w-[340px] flex-col overflow-hidden rounded-[16px] border border-[#EAECF0] bg-white shadow-[0_20px_48px_rgba(16,24,40,0.18)]"
         >
           <div class="flex items-center justify-between border-b border-[#EAECF0] px-4 py-3.5">
             <div class="flex items-center gap-2">

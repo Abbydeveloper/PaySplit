@@ -1056,11 +1056,11 @@ async function handleChangePassword() {
     <!-- Change Password Modal -->
     <div
       v-if="passwordModalOpen"
-      class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-[6px]"
+      class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/40 p-4 backdrop-blur-[6px]"
       @click.self="!savingPassword && (passwordModalOpen = false)"
     >
-      <div class="w-full max-w-[440px] overflow-hidden rounded-[24px] bg-white shadow-[0_24px_56px_rgba(16,24,40,0.18)]">
-        <div class="flex items-center justify-between border-b border-[#EAECF0] px-6 py-5">
+      <div class="flex max-h-[90dvh] w-full max-w-[440px] flex-col overflow-hidden rounded-[24px] bg-white shadow-[0_24px_56px_rgba(16,24,40,0.18)]">
+        <div class="flex shrink-0 items-center justify-between border-b border-[#EAECF0] px-6 py-4 sm:py-5">
           <h3 class="text-[18px] font-semibold text-[#101828]">Change password</h3>
           <button
             type="button"
@@ -1073,7 +1073,7 @@ async function handleChangePassword() {
           </button>
         </div>
 
-        <form class="space-y-4 px-6 py-5" @submit.prevent="handleChangePassword">
+        <form class="flex-1 space-y-4 overflow-y-auto px-6 py-5" @submit.prevent="handleChangePassword">
           <div
             v-if="passwordError"
             class="rounded-[12px] border border-red-200 bg-red-50 px-3.5 py-2.5 text-[13px] text-red-700"
@@ -1176,10 +1176,10 @@ async function handleChangePassword() {
     <!-- Support Modal -->
     <div
       v-if="supportModalOpen"
-      class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-[6px]"
+      class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/40 p-4 backdrop-blur-[6px]"
       @click.self="supportModalOpen = false"
     >
-      <div class="w-full max-w-[400px] overflow-hidden rounded-[24px] bg-white shadow-[0_24px_56px_rgba(16,24,40,0.18)]">
+      <div class="max-h-[90dvh] w-full max-w-[400px] overflow-y-auto rounded-[24px] bg-white shadow-[0_24px_56px_rgba(16,24,40,0.18)]">
         <div class="flex items-center justify-between border-b border-[#EAECF0] px-6 py-5">
           <h3 class="text-[18px] font-semibold text-[#101828]">PaySplit Support</h3>
           <button

@@ -650,8 +650,8 @@ function openBeneficiaryDetail(b: BeneficiaryDto) {
         </div>
 
         <!-- 4 KPI Cards (exact Figma) -->
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div class="rounded-[18px] bg-[#F2F7FB] p-5">
+        <div class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+          <div class="rounded-[18px] bg-[#F2F7FB] p-3.5 sm:p-5">
             <div class="flex items-center justify-between text-[12.5px] text-[#667085]">
               <span>Wallet Balance</span>
               <ChevronRight class="h-4 w-4 text-[#98A2B3]" />
@@ -1423,11 +1423,11 @@ function openBeneficiaryDetail(b: BeneficiaryDto) {
     <!-- ==================== MODAL 1: CREATE NEW WALLET (exact Figma) ==================== -->
     <div
       v-if="showWalletModal"
-      class="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-[6px]"
+      class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/45 p-4 backdrop-blur-[6px]"
       @click.self="showWalletModal = false"
     >
-      <div class="w-full max-w-[540px] overflow-hidden rounded-[24px] bg-white shadow-[0_24px_56px_rgba(16,24,40,0.2)]">
-        <div class="relative bg-gradient-to-b from-[#F4F9FE] to-white px-6 py-5 text-center">
+      <div class="flex max-h-[90dvh] w-full max-w-[540px] flex-col overflow-hidden rounded-[24px] bg-white shadow-[0_24px_56px_rgba(16,24,40,0.2)]">
+        <div class="relative shrink-0 bg-gradient-to-b from-[#F4F9FE] to-white px-6 py-4 text-center sm:py-5">
           <h3 class="text-[18px] font-semibold text-[#101828]">Create New Wallet</h3>
           <button
             type="button"
@@ -1439,7 +1439,7 @@ function openBeneficiaryDetail(b: BeneficiaryDto) {
           </button>
         </div>
 
-        <form class="space-y-4 px-6 pb-6 pt-2" @submit.prevent="createWalletMutation.mutate()">
+        <form class="flex-1 space-y-4 overflow-y-auto px-6 pb-6 pt-2" @submit.prevent="createWalletMutation.mutate()">
           <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label class="mb-1.5 block text-[12.5px] font-medium text-[#344054]">
@@ -1541,11 +1541,11 @@ function openBeneficiaryDetail(b: BeneficiaryDto) {
     <!-- ==================== MODAL 2: ADD RECIPIENT/BENEFICIARY (exact Figma) ==================== -->
     <div
       v-if="showBeneficiaryModal"
-      class="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-[6px]"
+      class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/45 p-4 backdrop-blur-[6px]"
       @click.self="showBeneficiaryModal = false"
     >
-      <div class="w-full max-w-[560px] overflow-hidden rounded-[24px] bg-white shadow-[0_24px_56px_rgba(16,24,40,0.2)]">
-        <div class="relative bg-gradient-to-b from-[#F4F9FE] to-white px-6 py-5 text-center">
+      <div class="flex max-h-[90dvh] w-full max-w-[560px] flex-col overflow-hidden rounded-[24px] bg-white shadow-[0_24px_56px_rgba(16,24,40,0.2)]">
+        <div class="relative shrink-0 bg-gradient-to-b from-[#F4F9FE] to-white px-6 py-4 text-center sm:py-5">
           <h3 class="text-[18px] font-semibold text-[#101828]">Add Recipient/Beneficiary</h3>
           <button
             type="button"
@@ -1557,7 +1557,7 @@ function openBeneficiaryDetail(b: BeneficiaryDto) {
           </button>
         </div>
 
-        <form class="space-y-4 px-6 pb-6 pt-2" @submit.prevent="createBeneficiaryMutation.mutate()">
+        <form class="flex-1 space-y-4 overflow-y-auto px-6 pb-6 pt-2" @submit.prevent="createBeneficiaryMutation.mutate()">
           <div>
             <label class="mb-1.5 block text-[12.5px] font-medium text-[#344054]">Bank Name *</label>
             <div class="relative">
@@ -1660,10 +1660,10 @@ function openBeneficiaryDetail(b: BeneficiaryDto) {
     <!-- ==================== MODAL 3: MOVE FUNDS TO SALARY ==================== -->
     <div
       v-if="showMoveModal && selectedWallet"
-      class="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-[6px]"
+      class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/45 p-4 backdrop-blur-[6px]"
       @click.self="showMoveModal = false"
     >
-      <div class="w-full max-w-[440px] rounded-[24px] bg-white p-6 shadow-[0_24px_56px_rgba(16,24,40,0.2)]">
+      <div class="max-h-[90dvh] w-full max-w-[440px] overflow-y-auto rounded-[24px] bg-white p-6 shadow-[0_24px_56px_rgba(16,24,40,0.2)]">
         <div class="flex items-center justify-between">
           <h3 class="text-[17px] font-semibold text-[#101828]">Move to Salary Account</h3>
           <button
@@ -1716,14 +1716,14 @@ function openBeneficiaryDetail(b: BeneficiaryDto) {
     <!-- ==================== MODAL 4: TRANSACTION RECEIPT ==================== -->
     <div
       v-if="selectedTx"
-      class="fixed inset-0 z-50 bg-black/40 backdrop-blur-[6px]"
+      class="fixed inset-0 z-50 overflow-y-auto bg-black/40 backdrop-blur-[6px]"
       @click.self="selectedTx = null"
     >
-      <div class="mx-auto flex max-w-[1280px] justify-end px-4 pt-[30px] sm:px-6 lg:px-8">
+      <div class="mx-auto flex max-w-[1280px] justify-end px-4 py-6 sm:px-6 lg:px-8">
         <div
-          class="w-full max-w-[460px] overflow-hidden rounded-[20px] bg-white shadow-[0_24px_56px_rgba(16,24,40,0.18)]"
+          class="flex max-h-[90dvh] w-full max-w-[460px] flex-col overflow-hidden rounded-[20px] bg-white shadow-[0_24px_56px_rgba(16,24,40,0.18)]"
         >
-          <div class="flex items-center justify-between border-b border-[#F0F2F5] px-6 py-5">
+          <div class="flex shrink-0 items-center justify-between border-b border-[#F0F2F5] px-6 py-4 sm:py-5">
             <h3 class="text-[18px] font-medium text-[#101828]">Transaction Details</h3>
             <button
               type="button"
@@ -1785,10 +1785,10 @@ function openBeneficiaryDetail(b: BeneficiaryDto) {
     <!-- ==================== MODAL 5: EDIT WALLET ==================== -->
     <div
       v-if="showEditWalletModal && selectedWallet"
-      class="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-[6px]"
+      class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/45 p-4 backdrop-blur-[6px]"
       @click.self="showEditWalletModal = false"
     >
-      <div class="w-full max-w-[460px] rounded-[24px] bg-white p-6 shadow-[0_24px_56px_rgba(16,24,40,0.2)]">
+      <div class="max-h-[90dvh] w-full max-w-[460px] overflow-y-auto rounded-[24px] bg-white p-6 shadow-[0_24px_56px_rgba(16,24,40,0.2)]">
         <div class="flex items-center justify-between">
           <h3 class="text-[17px] font-semibold text-[#101828]">Edit Wallet</h3>
           <button
@@ -1860,10 +1860,10 @@ function openBeneficiaryDetail(b: BeneficiaryDto) {
     <!-- ==================== MODAL 6: EDIT BENEFICIARY ==================== -->
     <div
       v-if="editingBeneficiary"
-      class="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-[6px]"
+      class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/45 p-4 backdrop-blur-[6px]"
       @click.self="editingBeneficiary = null"
     >
-      <div class="w-full max-w-[460px] rounded-[24px] bg-white p-6 shadow-[0_24px_56px_rgba(16,24,40,0.2)]">
+      <div class="max-h-[90dvh] w-full max-w-[460px] overflow-y-auto rounded-[24px] bg-white p-6 shadow-[0_24px_56px_rgba(16,24,40,0.2)]">
         <div class="flex items-center justify-between">
           <h3 class="text-[17px] font-semibold text-[#101828]">Edit Beneficiary</h3>
           <button

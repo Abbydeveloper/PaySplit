@@ -447,12 +447,12 @@ const cashFlowMonths = computed(() => {
       />
 
       <!-- 4-Column KPI Row (exact Figma structure) -->
-      <section class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <section class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <!-- Col 1: Salary Account Balance -->
-        <div class="flex flex-col justify-between rounded-2xl bg-white p-5 border border-[#F0F0F0]">
+        <div class="flex flex-col justify-between rounded-2xl bg-white p-3.5 sm:p-5 border border-[#F0F0F0]">
           <p class="text-xs font-medium text-[#7C7C7C]">Salary Account Balance</p>
-          <div class="mt-2 flex items-center gap-2.5">
-            <p class="text-[28px] font-bold tracking-tight text-[#111827] tabular-nums">
+          <div class="mt-2 flex items-center gap-2">
+            <p class="text-[20px] sm:text-[28px] font-bold tracking-tight text-[#111827] tabular-nums">
               {{ hideBalance ? "₦••••••" : formatNgn(salaryBalanceMinor) }}
             </p>
             <button
@@ -885,10 +885,10 @@ const cashFlowMonths = computed(() => {
     <!-- Figma Account Details Modal -->
     <div
       v-if="showAccountModal && salaryAccount"
-      class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-[2px]"
+      class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/40 p-4 backdrop-blur-[2px]"
       @click.self="showAccountModal = false"
     >
-      <div class="w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl">
+      <div class="max-h-[90dvh] w-full max-w-sm overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl">
         <div class="flex items-center justify-between">
           <h3 class="text-sm font-semibold text-[#111827]">Dedicated Salary Account</h3>
           <button
@@ -941,14 +941,14 @@ const cashFlowMonths = computed(() => {
     <!-- Top-Right Transaction Receipt Modal -->
     <div
       v-if="selectedActivityTx"
-      class="fixed inset-0 z-50 bg-black/40 backdrop-blur-[6px]"
+      class="fixed inset-0 z-50 overflow-y-auto bg-black/40 backdrop-blur-[6px]"
       @click.self="selectedActivityTx = null"
     >
-      <div class="mx-auto flex max-w-[1280px] justify-end px-4 pt-[30px] sm:px-6 lg:px-8">
+      <div class="mx-auto flex max-w-[1280px] justify-end px-4 py-6 sm:px-6 lg:px-8">
         <div
-          class="w-full max-w-[460px] overflow-hidden rounded-[20px] bg-white shadow-[0_24px_56px_rgba(16,24,40,0.18)]"
+          class="flex max-h-[90dvh] w-full max-w-[460px] flex-col overflow-hidden rounded-[20px] bg-white shadow-[0_24px_56px_rgba(16,24,40,0.18)]"
         >
-          <div class="flex items-center justify-between border-b border-[#F0F2F5] px-6 py-5">
+          <div class="flex shrink-0 items-center justify-between border-b border-[#F0F2F5] px-6 py-4 sm:py-5">
             <h3 class="text-[18px] font-medium text-[#101828]">Transaction Details</h3>
             <button
               type="button"

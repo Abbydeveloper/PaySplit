@@ -1333,8 +1333,8 @@
     </div>
 
     <!-- Pay salary confirmation -->
-    <div v-if="payInTarget" class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4" @click.self="payInTarget = null">
-      <div class="w-full max-w-md rounded-[16px] bg-white p-6 shadow-2xl">
+    <div v-if="payInTarget" class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/40 p-4" @click.self="payInTarget = null">
+      <div class="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-[16px] bg-white p-6 shadow-2xl">
         <h3 class="text-[16px] font-semibold">Confirm Test Salary Pay-In</h3>
         <p class="mt-1.5 text-[13px] text-[#667085]">
           Credit a sandbox salary to <strong>{{ payInTarget.firstName }} {{ payInTarget.lastName }}</strong>
@@ -1361,8 +1361,8 @@
     </div>
 
     <!-- Reject KYC -->
-    <div v-if="rejectKycTarget" class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4" @click.self="rejectKycTarget = null">
-      <div class="w-full max-w-md rounded-[16px] bg-white p-6 shadow-2xl">
+    <div v-if="rejectKycTarget" class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/40 p-4" @click.self="rejectKycTarget = null">
+      <div class="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-[16px] bg-white p-6 shadow-2xl">
         <h3 class="text-[16px] font-semibold">Reject KYC Verification</h3>
         <p class="mt-1 text-[13px] text-[#667085]">
           Provide a compliance reason for rejecting {{ rejectKycTarget.firstName }} {{ rejectKycTarget.lastName }}.
@@ -1385,8 +1385,8 @@
     </div>
 
     <!-- Transaction details -->
-    <div v-if="selectedTx" class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4" @click.self="selectedTx = null">
-      <div class="w-full max-w-md rounded-[16px] bg-white p-6 shadow-2xl">
+    <div v-if="selectedTx" class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/40 p-4" @click.self="selectedTx = null">
+      <div class="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-[16px] bg-white p-6 shadow-2xl">
         <div class="flex items-center justify-between">
           <h3 class="text-[16px] font-semibold">Transaction Details</h3>
           <button type="button" class="text-[13px] text-[#8E95A2] hover:text-[#111827]" @click="selectedTx = null">Close</button>

@@ -356,15 +356,15 @@ function openTx(tx: TransactionDto) {
     <!-- Top-Right Anchored Transaction Details / Receipt Modal (exact Figma 480 × 567) -->
     <div
       v-if="selectedTxId"
-      class="fixed inset-0 z-50 bg-black/40 backdrop-blur-[6px]"
+      class="fixed inset-0 z-50 overflow-y-auto bg-black/40 backdrop-blur-[6px]"
       @click.self="selectedTxId = null"
     >
-      <div class="mx-auto flex max-w-[1280px] justify-end px-4 pt-[30px] sm:px-6 lg:px-8">
+      <div class="mx-auto flex max-w-[1280px] justify-end px-4 py-6 sm:px-6 lg:px-8">
         <div
-          class="w-full max-w-[480px] overflow-hidden rounded-[20px] bg-white shadow-[0_24px_56px_rgba(16,24,40,0.18)]"
+          class="flex max-h-[90dvh] w-full max-w-[480px] flex-col overflow-hidden rounded-[20px] bg-white shadow-[0_24px_56px_rgba(16,24,40,0.18)]"
         >
           <!-- Modal Header -->
-          <div class="flex items-center justify-between border-b border-[#F0F2F5] px-6 py-5">
+          <div class="flex shrink-0 items-center justify-between border-b border-[#F0F2F5] px-6 py-4 sm:py-5">
             <h3 class="text-[18px] font-medium text-[#101828]">Transaction Details</h3>
             <button
               type="button"
@@ -377,7 +377,7 @@ function openTx(tx: TransactionDto) {
           </div>
 
           <!-- Tinted Body Surface -->
-          <div class="bg-[#F7FAFC] p-5">
+          <div class="flex-1 overflow-y-auto bg-[#F7FAFC] p-5">
             <div
               v-if="detailQuery.isLoading.value"
               class="rounded-[16px] bg-white py-14 text-center text-[13px] text-[#98A2B3]"
