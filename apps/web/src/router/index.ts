@@ -1,23 +1,24 @@
 import { createRouter, createWebHistory } from "vue-router";
 import { useAuthStore } from "@/stores/auth.store";
-import AdminDashboardView from "@/views/AdminDashboardView.vue";
-import AnalyticsView from "@/views/AnalyticsView.vue";
-import DashboardView from "@/views/DashboardView.vue";
-import HomeView from "@/views/HomeView.vue";
-import MarketingView from "@/views/MarketingView.vue";
-import NotificationsView from "@/views/NotificationsView.vue";
-import SettingsView from "@/views/SettingsView.vue";
-import SplitRulesView from "@/views/SplitRulesView.vue";
-import TransactionsView from "@/views/TransactionsView.vue";
-import WalletsView from "@/views/WalletsView.vue";
-import ForgotPasswordView from "@/views/auth/ForgotPasswordView.vue";
-import AdminLoginView from "@/views/auth/AdminLoginView.vue";
-import LoginView from "@/views/auth/LoginView.vue";
-import RegisterView from "@/views/auth/RegisterView.vue";
-import ResetPasswordView from "@/views/auth/ResetPasswordView.vue";
-import VerifyEmailView from "@/views/auth/VerifyEmailView.vue";
-import KycView from "@/views/onboarding/KycView.vue";
-import ProfileSetupView from "@/views/onboarding/ProfileSetupView.vue";
+
+const MarketingView = () => import("@/views/MarketingView.vue");
+const HomeView = () => import("@/views/HomeView.vue");
+const LoginView = () => import("@/views/auth/LoginView.vue");
+const RegisterView = () => import("@/views/auth/RegisterView.vue");
+const VerifyEmailView = () => import("@/views/auth/VerifyEmailView.vue");
+const ForgotPasswordView = () => import("@/views/auth/ForgotPasswordView.vue");
+const ResetPasswordView = () => import("@/views/auth/ResetPasswordView.vue");
+const AdminLoginView = () => import("@/views/auth/AdminLoginView.vue");
+const DashboardView = () => import("@/views/DashboardView.vue");
+const WalletsView = () => import("@/views/WalletsView.vue");
+const SplitRulesView = () => import("@/views/SplitRulesView.vue");
+const TransactionsView = () => import("@/views/TransactionsView.vue");
+const AnalyticsView = () => import("@/views/AnalyticsView.vue");
+const NotificationsView = () => import("@/views/NotificationsView.vue");
+const SettingsView = () => import("@/views/SettingsView.vue");
+const AdminDashboardView = () => import("@/views/AdminDashboardView.vue");
+const ProfileSetupView = () => import("@/views/onboarding/ProfileSetupView.vue");
+const KycView = () => import("@/views/onboarding/KycView.vue");
 
 export const router = createRouter({
   history: createWebHistory(),
@@ -124,7 +125,7 @@ function defaultHomeForRole(role?: string) {
 router.beforeEach(async (to) => {
   const auth = useAuthStore();
   if (!auth.initialized) {
-    await auth.bootstrap();
+    await auth.bootstrap(Boolean(to.meta.requiresAuth));
   }
 
   if (to.meta.requiresAdmin && !auth.isAuthenticated) {

@@ -143,6 +143,7 @@ function submitContact() {
     class="min-h-screen w-full overflow-x-hidden bg-[#F7F9FC] text-[#111111] antialiased selection:bg-[#33A7F5]/20"
     style="font-family: 'Plus Jakarta Sans', 'Arimo', sans-serif"
   >
+    <main>
     <!-- ================================================================
          ABOVE-THE-FOLD HERO — PIXEL-MATCHED TO FIGMA (node-id=6012-24685)
          ================================================================ -->
@@ -355,7 +356,7 @@ function submitContact() {
           </div>
 
           <div class="pt-8">
-            <p class="text-[13px] font-normal text-[#8A94A6]">Card Number</p>
+            <p class="text-[13px] font-normal text-[#526071]">Card Number</p>
             <p class="mt-1.5 font-mono text-[20px] font-semibold tracking-[0.14em] text-[#111111]">
               4532 •••• •••• 0231
             </p>
@@ -385,7 +386,7 @@ function submitContact() {
             style="font-weight: 200"
           >
             Every Naira has a
-            <span class="font-normal text-[#33A7F5]">purpose</span>
+            <span class="font-normal text-[#0369A1]">purpose</span>
             before you spend it.
           </h2>
           <p class="mt-4 text-[15px] leading-[1.7] text-[#667085]">
@@ -396,7 +397,7 @@ function submitContact() {
 
         <div class="mt-16 grid grid-cols-1 gap-6 md:grid-cols-3">
           <div class="rounded-[24px] border border-black/[0.06] bg-[#F8FAFD] p-8">
-            <p class="text-[12px] font-semibold uppercase tracking-[0.12em] text-[#33A7F5]">01 • Salary Account</p>
+            <p class="text-[12px] font-semibold uppercase tracking-[0.12em] text-[#0369A1]">01 • Salary Account</p>
             <h3 class="mt-3 text-[21px] font-medium tracking-tight text-[#111111]">Dedicated Salary NUBAN</h3>
             <p class="mt-2.5 text-[14px] leading-[1.7] text-[#667085]">
               Receive your salary directly into your dedicated PaySplit account number. The
@@ -405,7 +406,7 @@ function submitContact() {
           </div>
 
           <div class="rounded-[24px] border border-black/[0.06] bg-[#F8FAFD] p-8">
-            <p class="text-[12px] font-semibold uppercase tracking-[0.12em] text-[#33A7F5]">02 • Smart Rules</p>
+            <p class="text-[12px] font-semibold uppercase tracking-[0.12em] text-[#0369A1]">02 • Smart Rules</p>
             <h3 class="mt-3 text-[21px] font-medium tracking-tight text-[#111111]">Fixed &amp; Percentage Splits</h3>
             <p class="mt-2.5 text-[14px] leading-[1.7] text-[#667085]">
               Combine fixed amounts for rent or school fees with percentage splits for savings
@@ -463,7 +464,7 @@ function submitContact() {
                   aria-label="Simulated monthly salary"
                   class="h-2 w-full cursor-pointer rounded-full accent-[#0B0D10]"
                 />
-                <div class="mt-2 flex justify-between text-[11px] text-[#8A94A6]">
+                <div class="mt-2 flex justify-between text-[11px] text-[#526071]">
                   <span>₦150,000</span>
                   <span>₦1,500,000</span>
                   <span>₦3,000,000</span>
@@ -599,7 +600,7 @@ function submitContact() {
               <p class="mt-3 text-[14px] leading-[1.65] text-[#667085]">{{ post.excerpt }}</p>
             </div>
             <div class="mt-6 flex items-center justify-between border-t border-black/[0.05] pt-4">
-              <span class="text-[12px] text-[#8A94A6]">{{ post.date }}</span>
+              <span class="text-[12px] text-[#526071]">{{ post.date }}</span>
               <button
                 type="button"
                 class="inline-flex cursor-pointer items-center gap-1 text-[13px] font-semibold text-[#111111] transition-colors group-hover:text-[#33A7F5]"
@@ -768,12 +769,13 @@ function submitContact() {
         </div>
       </div>
     </section>
+    </main>
 
     <footer class="border-t border-black/[0.06] bg-white py-10">
       <div class="mx-auto flex max-w-[1160px] flex-col items-center justify-between gap-6 px-6 sm:flex-row sm:px-10">
         <div class="flex items-center gap-3">
           <BrandLogo show-wordmark size="sm" />
-          <span class="text-[12px] text-[#8A94A6]">© {{ currentYear }} PaySplit</span>
+          <span class="text-[12px] text-[#526071]">© {{ currentYear }} PaySplit</span>
         </div>
         <div class="flex flex-wrap items-center justify-center gap-6 text-[13px] text-[#667085]">
           <a
@@ -811,7 +813,7 @@ function submitContact() {
         </div>
         <div class="flex-1 overflow-y-auto px-6 py-5 sm:px-8">
           <h3 class="text-[22px] font-medium leading-[1.3] text-[#111111] sm:text-[24px]">{{ activePost.title }}</h3>
-          <p class="mt-1.5 text-[12px] text-[#8A94A6]">{{ activePost.date }}</p>
+          <p class="mt-1.5 text-[12px] text-[#526071]">{{ activePost.date }}</p>
           <div class="mt-5 space-y-4 text-[15px] leading-[1.75] text-[#475467]">
             <p v-for="(paragraph, i) in activePost.body" :key="i">{{ paragraph }}</p>
           </div>

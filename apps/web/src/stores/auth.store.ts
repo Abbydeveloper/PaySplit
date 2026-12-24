@@ -3,6 +3,29 @@ import { computed, ref } from "vue";
 import { configureApiAuth } from "@/lib/api";
 import { type AuthUser, authApi } from "@/lib/auth.api";
 
+const SESSION_HINT_KEY = "paysplit_has_session";
+
+function readSessionHint(): boolean {
+  try {
+    return typeof window !== "undefined" && window.localStorage.getItem(SESSION_HINT_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function writeSessionHint(active: boolean): void {
+  try {
+    if (typeof window === "undefined") return;
+    if (active) {
+      window.localStorage.setItem(SESSION_HINT_KEY, "1");
+    } else {
+      window.localStorage.removeItem(SESSION_HINT_KEY);
+    }
+  } catch {
+    // Ignore storage restrictions
+  }
+}
+
 export const useAuthStore = defineStore("auth", () => {
   const user = ref<AuthUser | null>(null);
   const accessToken = ref<string | null>(null);
@@ -28,6 +51,7 @@ export const useAuthStore = defineStore("auth", () => {
   function setSession(nextUser: AuthUser, token: string) {
     user.value = nextUser;
     accessToken.value = token;
+    writeSessionHint(true);
   }
 
   function setUser(nextUser: AuthUser) {
@@ -37,6 +61,7 @@ export const useAuthStore = defineStore("auth", () => {
   function clearSession() {
     user.value = null;
     accessToken.value = null;
+    writeSessionHint(false);
   }
 
   async function tryRefresh(): Promise<string | null> {
@@ -50,10 +75,12 @@ export const useAuthStore = defineStore("auth", () => {
     }
   }
 
-  async function bootstrap(): Promise<void> {
+  async function bootstrap(force = false): Promise<void> {
     if (initialized.value) return;
     configureApiAuth(() => accessToken.value, tryRefresh);
-    await tryRefresh();
+    if (force || readSessionHint()) {
+      await tryRefresh();
+    }
     initialized.value = true;
   }
 
