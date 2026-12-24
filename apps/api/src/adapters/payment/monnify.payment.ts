@@ -246,7 +246,7 @@ export class MonnifyPaymentAdapter implements PaymentProvider {
       accountNumber: string;
       accountName: string;
       bankCode: string;
-    }>(`/api/v1/disbursements/account/validate?${query}`, { method: "GET" });
+    }>(`/api/v2/disbursements/account/validate?${query}`, { method: "GET" });
 
     return {
       accountNumber: response.accountNumber,
