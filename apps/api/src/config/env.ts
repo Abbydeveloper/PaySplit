@@ -47,6 +47,7 @@ const envSchema = z
     EMAIL_PROVIDER: z.enum(["console", "brevo", "resend"]).default("console"),
     EMAIL_FROM_NAME: z.string().default("PaySplit"),
     EMAIL_FROM_ADDRESS: z.string().email().default("no-reply@paysplit.local"),
+    CONTACT_TO_EMAIL: z.string().email().optional(),
     BREVO_API_KEY: z.string().default(""),
     RESEND_API_KEY: z.string().default(""),
 

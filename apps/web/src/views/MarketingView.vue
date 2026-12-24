@@ -4,6 +4,7 @@ import {
   Check,
   CheckCircle2,
   Clock,
+  Loader2,
   Menu,
   MessageSquare,
   ShieldCheck,
@@ -13,6 +14,7 @@ import {
 import { computed, ref } from "vue";
 import { RouterLink } from "vue-router";
 import BrandLogo from "@/components/BrandLogo.vue";
+import { ApiError, apiFetch } from "@/lib/api";
 
 const mobileNavOpen = ref(false);
 const activeSection = ref("#home");
@@ -124,17 +126,38 @@ const contactName = ref("");
 const contactEmail = ref("");
 const contactMessage = ref("");
 const contactSubmitted = ref(false);
+const contactSending = ref(false);
+const contactError = ref("");
 const lastSubmittedEmail = ref("");
 
-function submitContact() {
-  if (!contactName.value.trim() || !contactEmail.value.trim() || !contactMessage.value.trim()) {
+async function submitContact() {
+  const name = contactName.value.trim();
+  const email = contactEmail.value.trim();
+  const message = contactMessage.value.trim();
+  if (!name || !email || !message || contactSending.value) {
     return;
   }
-  lastSubmittedEmail.value = contactEmail.value.trim();
-  contactSubmitted.value = true;
-  contactName.value = "";
-  contactEmail.value = "";
-  contactMessage.value = "";
+  contactSending.value = true;
+  contactError.value = "";
+  try {
+    await apiFetch<{ sent: boolean }>("/contact", {
+      method: "POST",
+      skipAuthRetry: true,
+      body: JSON.stringify({ name, email, message }),
+    });
+    lastSubmittedEmail.value = email;
+    contactSubmitted.value = true;
+    contactName.value = "";
+    contactEmail.value = "";
+    contactMessage.value = "";
+  } catch (err) {
+    contactError.value =
+      err instanceof ApiError
+        ? err.message
+        : "Unable to send your message right now. Please try again shortly.";
+  } finally {
+    contactSending.value = false;
+  }
 }
 </script>
 
@@ -724,12 +747,20 @@ function submitContact() {
                     class="w-full rounded-[12px] border border-[#E5E7EB] bg-[#F8FAFD] px-4 py-3 text-[14px] focus:border-[#111111] focus:bg-white focus:outline-none"
                   />
                 </label>
+                <p
+                  v-if="contactError"
+                  class="rounded-[12px] border border-rose-200 bg-rose-50 px-4 py-2.5 text-[13px] text-rose-700"
+                >
+                  {{ contactError }}
+                </p>
                 <button
                   type="submit"
-                  class="inline-flex cursor-pointer items-center gap-2 rounded-[10px] bg-[#0B0D10] px-6 py-3 text-[14px] font-medium text-white transition-colors hover:bg-[#1E232B]"
+                  :disabled="contactSending"
+                  class="inline-flex cursor-pointer items-center gap-2 rounded-[10px] bg-[#0B0D10] px-6 py-3 text-[14px] font-medium text-white transition-colors hover:bg-[#1E232B] disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  <span>Send Message</span>
-                  <ArrowRight class="h-4 w-4" />
+                  <Loader2 v-if="contactSending" class="h-4 w-4 animate-spin" />
+                  <span>{{ contactSending ? "Sending..." : "Send Message" }}</span>
+                  <ArrowRight v-if="!contactSending" class="h-4 w-4" />
                 </button>
               </form>
             </div>

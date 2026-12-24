@@ -17,6 +17,7 @@ import { salaryAccountRouter } from "./modules/salary-account/salary-account.rou
 import { paymentWebhooksRouter, splitsRouter } from "./modules/splits/splits.routes.js";
 import { transactionsRouter } from "./modules/transactions/transactions.routes.js";
 import { walletsRouter } from "./modules/wallets/wallets.routes.js";
+import { contactRouter } from "./routes/contact.routes.js";
 import { healthRouter } from "./routes/health.routes.js";
 
 export function createApp() {
@@ -66,6 +67,7 @@ export function createApp() {
 
   // API v1 routes
   app.use("/api/v1/health", healthRouter);
+  app.use("/api/v1/contact", contactRouter);
   app.use("/api/v1/auth", authRouter);
   app.use("/api/v1/kyc", kycRouter);
   app.use("/api/v1/salary-account", salaryAccountRouter);
