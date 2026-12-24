@@ -6,6 +6,7 @@ export const logger = pino({
     paths: [
       "req.headers.authorization",
       "req.headers.cookie",
+      'res.headers["set-cookie"]',
       "*.password",
       "*.passwordHash",
       "*.bvn",
@@ -14,6 +15,8 @@ export const logger = pino({
       "*.token",
       "*.refreshToken",
       "*.accessToken",
+      "*.apiKey",
+      "*.secretKey",
     ],
     censor: "[REDACTED]",
   },

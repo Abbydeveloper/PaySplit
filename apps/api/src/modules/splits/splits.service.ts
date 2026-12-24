@@ -788,7 +788,7 @@ export async function processPaymentWebhook(
 ) {
   const provider = getPaymentProvider();
   if (provider.name !== providerName.toLowerCase()) {
-    throw new AppError(400, "UNSUPPORTED_PROVIDER", `Unknown payment provider: ${providerName}`);
+    throw new AppError(400, "UNSUPPORTED_PROVIDER", "Unsupported payment provider.");
   }
 
   const signatureValid = provider.verifyWebhookSignature(rawBody, signatureHeader);

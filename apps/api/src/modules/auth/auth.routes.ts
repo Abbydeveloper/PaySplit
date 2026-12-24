@@ -94,7 +94,7 @@ authRouter.post("/admin/login", authRateLimiter, async (req, res) => {
   res.status(200).json({ user, accessToken });
 });
 
-authRouter.post("/refresh", async (req, res) => {
+authRouter.post("/refresh", authRateLimiter, async (req, res) => {
   const rawToken = req.cookies?.[REFRESH_COOKIE_NAME] as string | undefined;
   const { user, accessToken, refreshToken } = await refreshUserSession(
     rawToken,
